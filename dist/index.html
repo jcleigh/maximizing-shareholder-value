@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A playable 1997 executive orientation tape.">
+  <title>Maximizing Shareholder Value</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="audio/tracks.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="deck" aria-label="Apex Business Systems executive training">
+    <header class="deck-header"><span class="brand"><b class="mark" aria-hidden="true">▲</b> Apex Business Systems</span><span>Executive Development · 1997</span></header>
+    <section class="monitor" aria-label="Training monitor">
+      <canvas id="arena" width="960" height="576" aria-label="Department floor map"></canvas>
+      <div class="tape-label" id="tape-label" aria-hidden="true"><span>▶ PLAY</span><span>SP</span></div>
+      <div id="hud" class="hud" hidden>
+        <div class="quote"><span>APEX <small>ASE · AMERICAN STOCK EXCHANGE</small></span><strong id="price">$24.00</strong><span id="quote-event"></span></div>
+        <div class="case-status"><span id="location"></span><span id="clock"></span><span id="case-status"></span></div>
+      </div>
+      <section id="dossier" class="dossier" role="dialog" aria-modal="true" aria-labelledby="dossier-title" hidden>
+        <div class="dossier-card">
+          <div class="dossier-header"><span id="dossier-kicker"></span><button id="dossier-close" class="secondary">Close</button></div>
+          <div class="dossier-body">
+            <h2 id="dossier-title"></h2>
+            <div id="dossier-copy"></div>
+            <div id="dossier-actions" class="dossier-actions"></div>
+          </div>
+        </div>
+      </section>
+      <div id="feed" class="feed" hidden></div>
+      <div id="prompt" class="prompt" hidden></div>
+      <div id="screen" class="screen">
+        <div class="tape-card">
+          <p class="tape-kicker" id="screen-kicker">New hire orientation · Volume 01</p>
+          <h1 id="screen-title">Maximizing<br>Shareholder<br>Value</h1>
+          <p id="screen-copy">Welcome to Apex. Every action you take affects the stock price. Unapproved optimism will be billed to your department.</p>
+          <div class="screen-actions"><button id="primary">Play training tape</button><button id="secondary" class="secondary" hidden>Restart tape</button></div>
+        </div>
+      </div>
+      <div class="scanlines" aria-hidden="true"></div>
+    </section>
+    <footer class="deck-footer">
+      <div class="controls" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Walk</span><span><kbd>E</kbd> Interact</span><span><kbd>N</kbd> Case notes</span><span><kbd>Esc</kbd> Pause / close</span></div>
+      <div class="transport"><button id="notes" class="secondary" disabled>Case notes</button><button id="pause" class="secondary" disabled>Pause</button><details><summary>Audio</summary><div class="audio-panel"><label>Music <input id="music" type="range" min="0" max="100" value="55"></label><label>Effects <input id="effects" type="range" min="0" max="100" value="45"></label></div></details></div>
+    </footer>
+  </main>
+</body>
+</html>
