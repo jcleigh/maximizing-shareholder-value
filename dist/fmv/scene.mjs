@@ -17,6 +17,9 @@ const tapeCounter = document.querySelector("#tape-counter");
 const captionLayer = document.querySelector("#tape-caption");
 const clips = [opening, followup];
 const conversation = document.querySelector("#conversation-view");
+const conversationActions = document.querySelector("#conversation-actions");
+const portrait = document.querySelector("#conversation-still");
+let showingWrittenReply = false;
 let activeClip = opening;
 let canAskFollowup = false;
 export let followupAsked = false;
@@ -29,7 +32,8 @@ function tapeTime(seconds) {
 }
 
 function updateTransport() {
-  const playing = !activeClip.paused && !activeClip.ended;
+  const playing = !showingWrittenReply && !activeClip.paused && !activeClip.ended;
+  conversationActions.dataset.playing = String(playing);
   tapeLabel.textContent = playing ? "Pause" : "Play";
   tapeSymbol.textContent = playing ? "Ⅱ" : "▶";
   tapeCounter.textContent = `${tapeTime(activeClip.currentTime)} / ${tapeTime(activeClip.duration)}`;
@@ -38,14 +42,14 @@ function updateTransport() {
 }
 
 function updateCaptions() {
-  const cues = activeClip.textTracks[0].activeCues;
+  const cues = showingWrittenReply ? [] : activeClip.textTracks[0].activeCues;
   const text = Array.from(cues ?? [], (cue) => cue.text).join("\n");
   captionLayer.firstElementChild.textContent = text;
   captionLayer.hidden = !text;
 }
 
 function showMediaError(clip) {
-  if (clip !== activeClip) return;
+  if (showingWrittenReply || clip !== activeClip) return;
   captionLayer.hidden = true;
   status.textContent = "The clip could not play. You can retry or read the transcript.";
   status.hidden = false;
@@ -67,16 +71,62 @@ async function resume() {
 
 export function playConversation(clip = opening) {
   activeClip.pause();
-  opening.hidden = clip !== opening;
-  followup.hidden = clip !== followup;
-  activeClip = clip;
+  showingWrittenReply = !clip.hasAttribute("src");
+  opening.hidden = showingWrittenReply || clip !== opening;
+  followup.hidden = showingWrittenReply || clip !== followup;
+  portrait.hidden = !showingWrittenReply;
   captionLayer.hidden = true;
   status.hidden = true;
+  playback.hidden = showingWrittenReply;
   if (clip === followup) answer.hidden = false;
 
+  if (showingWrittenReply) {
+    playback.open = false;
+    transcript.open = true;
+    finishConsultation();
+    return;
+  }
+  transcript.open = false;
+  activeClip = clip;
   clip.currentTime = 0;
   updateTransport();
   void resume();
+}
+
+function setClipMedia(clip, media) {
+  const track = clip.querySelector("track");
+  if (media) {
+    const version = media.version ? "?v=" + media.version : "";
+    clip.src = media.base + ".mp4" + version;
+    clip.poster = media.base + ".jpg";
+    track.src = media.base + ".vtt" + version;
+    clip.setAttribute("aria-label", media.label);
+  } else {
+    clip.removeAttribute("src");
+    track.removeAttribute("src");
+    clip.load();
+  }
+}
+
+export function setConversation({ still, alt, introductionMedia, replyMedia, opening: introduction, question: prompt, reply }) {
+  pauseConversation();
+  canAskFollowup = false;
+  followupAsked = false;
+  showingWrittenReply = false;
+  activeClip = opening;
+  setClipMedia(opening, introductionMedia);
+  setClipMedia(followup, replyMedia);
+  followup.hidden = true;
+  captionLayer.hidden = true;
+  status.hidden = true;
+  answer.hidden = true;
+  portrait.src = still;
+  portrait.alt = alt;
+  document.querySelector("#opening-copy").textContent = introduction;
+  question.textContent = prompt;
+  document.querySelector("#followup-question").textContent = prompt;
+  document.querySelector("#followup-copy").textContent = reply;
+  updateTransport();
 }
 
 function finishConsultation() {

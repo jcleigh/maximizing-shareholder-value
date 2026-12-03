@@ -1,0 +1,137 @@
+@font-face {
+  font-family: VT323;
+  src: url("fmv/fonts/VT323-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --ink: #0b120e;
+  --white: #f3eedb;
+  --phosphor: #b8e9c5;
+  --osd: VT323, "Courier New", monospace;
+  background: #080a09;
+  color: var(--white);
+  font-family: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  display: grid;
+  min-height: 100dvh;
+  margin: 0;
+  padding: clamp(0.65rem, 2.4vw, 2rem);
+  place-items: center;
+}
+
+.orientation {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  width: min(100%, 76rem);
+  min-height: min(44rem, calc(100dvh - clamp(1.3rem, 4.8vw, 4rem)));
+  overflow: hidden;
+  border: 1px solid #6a756a;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px #171e19;
+}
+
+.orientation-picture {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 32%;
+  background:
+    repeating-linear-gradient(transparent 0 3px, #03090626 3px 4px),
+    linear-gradient(90deg, var(--ink) 0%, #0b120ee8 15%, #0b120e57 52%, #0b120e20 100%),
+    url("fmv/media/facilities-entry.jpg?v=3") 57% center / cover;
+}
+
+.orientation-content { padding: clamp(1.35rem, 5.5vw, 5rem); }
+
+.masthead {
+  margin: 0 0 1.3rem;
+  color: var(--phosphor);
+  font: clamp(1.12rem, 2.5vw, 1.45rem) / 1.2 var(--osd);
+  text-transform: uppercase;
+}
+
+.masthead > span:first-child { padding-inline-end: 0.22em; color: #e8c981; }
+.masthead-year { white-space: nowrap; }
+
+h1 {
+  max-width: 13em;
+  margin: 0;
+  font: italic 600 clamp(2.45rem, 6.6vw, 5.8rem) / 0.93 Georgia, serif;
+  letter-spacing: -0.06em;
+  text-wrap: balance;
+}
+
+.premise, .instructions p {
+  max-width: 34rem;
+  margin: 0;
+  color: #e0e5d9;
+  font-size: clamp(0.96rem, 1.75vw, 1.08rem);
+  line-height: 1.55;
+}
+
+.premise { margin-top: 1.25rem; }
+.instructions { margin-top: 1.25rem; }
+
+h2 {
+  margin: 0 0 0.3rem;
+  color: var(--phosphor);
+  font: 1.3rem / 1 var(--osd);
+}
+
+a { color: inherit; text-underline-offset: 0.18em; }
+a:focus-visible { outline: 2px solid #f0d798; outline-offset: 4px; }
+
+.start {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 3rem;
+  margin-top: 1.45rem;
+  padding: 0.48rem 1rem;
+  border: 1px solid #d7efcf;
+  background: var(--phosphor);
+  color: #13251a;
+  font: 1.4rem / 1 var(--osd);
+  text-decoration: none;
+}
+
+.start:hover { background: #d7f8d8; }
+
+.room-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  width: fit-content;
+  margin-top: 1.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #536357;
+  color: #d0ddd2;
+  font: 1.2rem / 1.2 var(--osd);
+}
+
+.room-links h2 { margin: 0; color: #a4baa9; font-size: inherit; }
+.room-links a:hover { color: var(--phosphor); }
+
+@media (max-width: 42rem) {
+  .orientation-picture {
+    inset: 0 0 auto;
+    height: 15rem;
+    background:
+      repeating-linear-gradient(transparent 0 3px, #03090626 3px 4px),
+      linear-gradient(0deg, var(--ink) 0%, #0b120e95 55%, #0b120e35 100%),
+      url("fmv/media/facilities-entry.jpg?v=3") 60% 41% / cover;
+  }
+
+  .orientation { min-height: auto; }
+  .orientation-content { padding-top: clamp(2.8rem, 12vw, 5rem); }
+  .premise, .instructions { margin-top: 1rem; }
+  .room-links { margin-top: 1.35rem; }
+}
