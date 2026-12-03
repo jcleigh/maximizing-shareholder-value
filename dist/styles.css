@@ -101,3 +101,7 @@ button.personnel-action { justify-self: start; color: #65283b; }
   .dossier-body { padding: 7px 10px; font-size: .84rem; }
   .decision-option { min-height: 30px; font-size: .82rem; }
 }
+.fmv-link a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}

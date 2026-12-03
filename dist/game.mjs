@@ -165,10 +165,12 @@ export function resolveExtra(room, index) {
   return true;
 }
 
-export function readSource(room, index) {
+export function readSource(room, index, { chargeReview = true } = {}) {
   const source = room.file.sources[index];
   if (!source || room.run.closed || (index === 0 && room.termination)) return;
-  post(room.run, room.reviewed.has(index) ? -1 : -6, index === 0 ? "Staff consultation" : "Records review");
+  if (chargeReview) {
+    post(room.run, room.reviewed.has(index) ? -1 : -6, index === 0 ? "Staff consultation" : "Records review");
+  }
   room.reviewed.add(index);
   return source;
 }
