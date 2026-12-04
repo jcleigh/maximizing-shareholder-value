@@ -1,5 +1,6 @@
 import { createIdleLoop } from "./idle-loop.mjs";
 import { bindSingleClipTransport } from "./tape-transport.mjs";
+import { bindCaptions } from "./caption-settings.mjs?v=2";
 
 const get = id => document.getElementById(id);
 
@@ -10,10 +11,9 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   const idleLoop = createIdleLoop(outageIdle);
   const outageStill = get("outage-still");
   const outagePlayback = get("outage-playback");
-  const outageTrack = outageVideo.textTracks[0];
+  const [outageTrack, restorationTrack] = outageVideo.textTracks;
   const outageCc = get("outage-cc");
   const outageCcText = get("outage-cc-text");
-  outageTrack.mode = "disabled";
   const transcript = get("outage-transcript");
   const goToIt = get("go-to-it");
   const leaveRestoration = get("leave-restoration");
@@ -34,7 +34,6 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   const paulCaption = get("paul-caption");
   const paulPlayback = get("paul-playback");
   const paulTranscript = get("paul-transcript");
-  paulTrack.mode = "disabled";
   const form = get("it-form");
   const ports = get("it-ports");
   const test = get("it-test");
@@ -149,12 +148,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   paulVideo.addEventListener("ended", () => {
     if (!paulView.hidden) showOffice();
   });
-  get("paul-cc").addEventListener("click", event => {
-    const enabled = paulTrack.mode === "disabled";
-    paulTrack.mode = enabled ? "hidden" : "disabled";
-    event.currentTarget.setAttribute("aria-pressed", String(enabled));
-    updatePaulCaptions();
-  });
+  bindCaptions(get("paul-cc"), () => [paulTrack], updatePaulCaptions);
   paulTranscript.addEventListener("toggle", () => {
     if (paulTranscript.open) paulVideo.pause();
     paulIdleLoop.setWaiting(!paulView.hidden && (paulTranscript.open || paulVideo.hidden));
@@ -208,13 +202,9 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   function setSandraMedia(returning) {
     outageStill.src = outageStill.dataset.src;
     outageVideo.poster = outageStill.src;
-    const track = outageVideo.querySelector("track");
     const source = returning ? outageVideo.dataset.restorationSrc : outageVideo.dataset.src;
-    const captions = returning ? track.dataset.restorationSrc : track.dataset.src;
     if (source) outageVideo.src = source;
     else outageVideo.removeAttribute("src");
-    if (captions) track.src = captions;
-    else track.removeAttribute("src");
     outageVideo.load();
   }
 
@@ -254,17 +244,14 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     updateOutageCaptions();
   });
   function updateOutageCaptions() {
-    const text = Array.from(outageTrack.activeCues ?? [], cue => cue.text).join("\n");
+    const track = phase === "returning" ? restorationTrack : outageTrack;
+    const text = Array.from(track.activeCues ?? [], cue => cue.text).join("\n");
     outageCcText.firstElementChild.textContent = text;
     outageCcText.hidden = !text || transcript.open || outageVideo.hidden;
   }
   outageTrack.addEventListener("cuechange", updateOutageCaptions);
-  outageCc.addEventListener("click", () => {
-    const enabled = outageTrack.mode === "disabled";
-    outageTrack.mode = enabled ? "hidden" : "disabled";
-    outageCc.setAttribute("aria-pressed", String(enabled));
-    updateOutageCaptions();
-  });
+  restorationTrack.addEventListener("cuechange", updateOutageCaptions);
+  bindCaptions(outageCc, () => [outageTrack, restorationTrack], updateOutageCaptions);
 
   function enterIt() {
     phase = "it";
@@ -343,7 +330,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     office.hidden = true;
     emptyOffice.hidden = false;
     talkToPaul.hidden = true;
-    feedback.textContent = "Dispatch link restored. Paul Keller is heading upstairs with a replacement lead.";
+    feedback.textContent = "Dispatch link restored. Paul is heading upstairs with a replacement lead.";
     updatePanel();
     returnButton.focus({ preventScroll: true });
   });
@@ -382,7 +369,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
       if (view === "it-office" || view === "it-panel") {
         if (phase === "repaired") return "The link is back. Go to Service Desk to finish dispatching the technician.";
         if (evidence.size === 3) return "Use the patch panel to test the port listed for Sandra’s circuit.";
-        return "Talk to Paul Keller and compare the incident log with the port chart.";
+        return "Talk to Paul and compare the incident log with the port chart.";
       }
     },
   };

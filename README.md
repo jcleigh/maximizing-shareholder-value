@@ -45,12 +45,13 @@ node --test
 
 ### FMV room standards
 
+- Refer to characters by first name only. Use the same name in dialogue, captions, transcripts, hotspots, paperwork, terminal hints, accessibility labels, and visible props such as name badges.
 - Use Facilities and Marlene’s screens as the reference for buttons in every room. Match the placement, styling, and behavior of equivalent controls, especially Back to office, Playback, Transcript, and the VCR controls. Keep terminal styling appropriate to the room.
 - Use the first-person 4:3 stage, with quick cuts and a short entrance that establishes the room. Keep desks, props, clocks, signage, and window light consistent across the entrance, office, records, and dialogue shots. Align hotspots with the visible objects and reveal their labels on hover or keyboard focus.
-- Use simulated natural voice performances, with synchronized English WebVTT captions and a transcript. Captions start off. A follow-up or single-clip conversation returns to the office when it ends, unless the story needs a specific next action.
+- Use simulated natural voice performances, with synchronized English WebVTT captions and a transcript. Captions default to off and the player’s CC choice applies across rooms and reloads. A follow-up or single-clip conversation returns to the office when it ends, unless the story needs a specific next action.
 - Every character needs a subtle breathing and blinking idle at their office and in any shot that waits between videos. Stop the idle when dialogue starts or the character leaves, and honor reduced-motion preferences.
 - Build between-video idles from a neutral frame in the actual dialogue clip, preferably near the cut. Use a blink from the same footage when available to keep the face, framing, and wardrobe consistent.
-- Paul Keller stays deadpan and never smiles or smirks in stills or video. His performance can be dry and matter-of-fact. Use **Talk to Paul** for his hotspot.
+- Paul stays deadpan and never smiles or smirks in stills or video. His performance can be dry and matter-of-fact. Use **Talk to Paul** for his hotspot.
 - Give each department one hands-on puzzle that uses its records to unlock a better decision. Keep the notes accessible while reading the clues and using the terminal. Show the decision and its effect on the share price in the room’s earnings report.
 
 ### Add an FMV room

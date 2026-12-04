@@ -70,7 +70,7 @@ export const purchasing = {
   conversation: {
     still: "media/ken.jpg",
     idle: "media/ken-conversation-idle.mp4?v=2",
-    alt: "Ken Wallace sits opposite you at the Purchasing desk.",
+    alt: "Ken sits opposite you at the Purchasing desk.",
     introductionMedia: { base: "media/ken-opening", version: 2, label: "Ken introduces the Purchasing stock sale" },
     replyMedia: { base: "media/ken-followup", label: "Ken explains which spare parts to sell" },
     opening: "Head office calls these parts surplus. A twelve-dollar relay keeps a twenty-thousand-dollar machine running. Some replacements take two weeks to come in.",
@@ -100,7 +100,7 @@ export const serviceDesk = {
   conversation: {
     still: "media/sandra.jpg?v=2",
     idle: "media/sandra-conversation-idle.mp4?v=2",
-    alt: "Sandra Bell looks up from the dispatch slip at her desk, beside the phone and CRT terminal.",
+    alt: "Sandra looks up from the dispatch slip at her desk, beside the phone and CRT terminal.",
     introductionMedia: { base: "media/sandra-opening", version: 2, label: "Sandra introduces the two service calls" },
     replyMedia: { base: "media/sandra-followup", version: 2, label: "Sandra explains what the evening shift can authorize" },
     opening: "Raleigh wants to finish an install. Omaha has a machine down. We have one tech left. Check Omaha’s vendor coverage before you page anyone.",

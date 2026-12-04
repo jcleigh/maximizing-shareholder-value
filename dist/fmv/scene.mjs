@@ -1,5 +1,6 @@
 import { createIdleLoop } from "./idle-loop.mjs";
 import { tapeTime } from "./tape-transport.mjs";
+import { bindCaptions } from "./caption-settings.mjs?v=2";
 
 const opening = document.querySelector("#opening");
 const followup = document.querySelector("#followup");
@@ -92,8 +93,21 @@ export function playConversation(clip = opening) {
   void resume();
 }
 
+function watchClipCaptions(clip) {
+  clip.textTracks[0].addEventListener("cuechange", () => {
+    if (clip === activeClip) updateCaptions();
+  });
+}
+
 function setClipMedia(clip, media) {
-  const track = clip.querySelector("track");
+  // Use a fresh track so the browser cannot reuse cues from the previous room.
+  const previousTrack = clip.querySelector("track");
+  const mode = previousTrack.track.mode;
+  const track = previousTrack.cloneNode();
+  track.removeAttribute("src");
+  previousTrack.replaceWith(track);
+  track.track.mode = mode;
+  watchClipCaptions(clip);
   if (media) {
     const version = media.version ? "?v=" + media.version : "";
     clip.src = media.base + ".mp4" + version;
@@ -102,7 +116,6 @@ function setClipMedia(clip, media) {
     clip.setAttribute("aria-label", media.label);
   } else {
     clip.removeAttribute("src");
-    track.removeAttribute("src");
     clip.load();
   }
 }
@@ -147,11 +160,7 @@ export function pauseConversation() {
 }
 
 for (const clip of clips) {
-  const track = clip.textTracks[0];
-  track.mode = "disabled";
-  track.addEventListener("cuechange", () => {
-    if (clip === activeClip) updateCaptions();
-  });
+  watchClipCaptions(clip);
   clip.addEventListener("error", () => showMediaError(clip));
   clip.addEventListener("ended", finishConsultation);
   clip.addEventListener("playing", () => {
@@ -192,10 +201,5 @@ tapeMute.addEventListener("click", () => {
   for (const clip of clips) clip.muted = muted;
   tapeMute.setAttribute("aria-pressed", String(muted));
 });
-tapeCaptions.addEventListener("click", () => {
-  const enabled = tapeCaptions.getAttribute("aria-pressed") !== "true";
-  for (const clip of clips) clip.textTracks[0].mode = enabled ? "hidden" : "disabled";
-  tapeCaptions.setAttribute("aria-pressed", String(enabled));
-  updateCaptions();
-});
+bindCaptions(tapeCaptions, () => clips.map(clip => clip.textTracks[0]), updateCaptions);
 updateTransport();

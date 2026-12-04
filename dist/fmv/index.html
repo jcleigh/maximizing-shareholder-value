@@ -6,7 +6,7 @@
   <meta name="description" content="Investigate Apex’s Facilities, Purchasing, and Service Desk departments in a 1997 executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
   <link rel="stylesheet" href="scene.css?v=39">
-  <script type="module" src="facilities.mjs?v=57"></script>
+  <script type="module" src="facilities.mjs?v=60"></script>
 </head>
 <body>
   <main class="deck">
@@ -70,7 +70,8 @@
               <section id="outage-conversation-view" class="view" aria-label="Sandra reports the outage" hidden>
                 <img id="outage-still" alt="" data-src="media/sandra-followup.jpg?v=2">
                 <video id="outage-video" data-src="media/sandra-outage.mp4" data-restoration-src="media/sandra-restoration.mp4" aria-label="Sandra reports the recurring terminal failure" playsinline preload="none" hidden>
-                  <track kind="captions" srclang="en" label="English" data-src="media/sandra-outage.vtt" data-restoration-src="media/sandra-restoration.vtt">
+                  <track kind="captions" srclang="en" label="Outage" src="media/sandra-outage.vtt">
+                  <track kind="captions" srclang="en" label="Restoration" src="media/sandra-restoration.vtt">
                 </video>
                 <video id="outage-idle" class="scene-idle" data-src="media/sandra-outage-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <div id="outage-cc-text" class="tape-caption" lang="en" hidden><span></span></div>
@@ -79,16 +80,16 @@
                 <video id="it-entrance" aria-label="Walking down the basement corridor to IT" playsinline muted preload="none"></video>
               </div>
               <div id="it-office-view" class="view" role="group" aria-label="Basement IT office" tabindex="-1" hidden>
-                <img id="it-office-image" data-src="media/it-office.jpg?v=2" alt="Paul Keller sits beside an incident log and a wiring diagram. Rows of mainframe cabinets fill the basement behind him.">
+                <img id="it-office-image" data-src="media/it-office.jpg?v=3" alt="Paul sits beside an incident log and a wiring diagram. Rows of mainframe cabinets fill the basement behind him.">
                 <img id="it-office-empty" data-src="media/it-office-empty.jpg" alt="Paul’s chair is empty. The incident log and wiring diagram are still on the desk." hidden>
-                <video id="it-office-idle" class="scene-idle" data-src="media/paul-office-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <video id="it-office-idle" class="scene-idle" data-src="media/paul-office-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <div class="mainframe-lamps" aria-hidden="true"></div>
                 <button type="button" class="hotspot it-talk" id="it-talk"><span>Talk to Paul</span></button>
                 <button type="button" class="hotspot it-log" id="it-log"><span>Read incident log</span></button>
                 <button type="button" class="hotspot it-map" id="it-map"><span>Read port chart</span></button>
                 <button type="button" class="hotspot it-rack" id="it-rack"><span>Inspect patch panel</span></button>
               </div>
-              <section id="it-conversation-view" class="view" aria-label="Talk to Paul Keller in basement IT" hidden>
+              <section id="it-conversation-view" class="view" aria-label="Talk to Paul in basement IT" hidden>
                 <img id="it-conversation-image" data-src="media/paul-briefing.jpg" alt="">
                 <video id="paul-video" data-src="media/paul-briefing.mp4" aria-label="Paul explains the dispatch link fault" playsinline preload="none" hidden>
                   <track kind="captions" srclang="en" label="English" data-src="media/paul-briefing.vtt">
@@ -102,7 +103,7 @@
                   <form id="it-form" class="terminal-form">
                     <div class="terminal-content" tabindex="0" aria-label="Patch panel">
                       <h3>Basement rack 02</h3>
-                      <p id="it-requirements">Talk to Paul Keller and compare the incident log with the port chart.</p>
+                      <p id="it-requirements">Talk to Paul and compare the incident log with the port chart.</p>
                       <p id="it-instruction" hidden>Find Sandra’s circuit ID in the incident log. Use the port chart to match it to a port, then test that port.</p>
                       <fieldset id="it-ports" disabled>
                         <legend>Reseat and test a port</legend>
@@ -399,7 +400,7 @@
               <h2 id="fax-title" tabindex="-1">Purchase offer</h2>
             </header>
             <dl class="renewal-fields">
-              <div><dt>To</dt><dd>Ken Wallace, Apex Purchasing</dd></div>
+              <div><dt>To</dt><dd>Ken, Apex Purchasing</dd></div>
               <div><dt>Payment</dt><dd>Same-day wire</dd></div>
               <div><dt>Pickup cutoff</dt><dd>5:00 p.m.</dd></div>
             </dl>
@@ -449,7 +450,7 @@
               <h2 id="backup-title" tabindex="-1">Backup coverage quote</h2>
             </header>
             <dl class="renewal-fields">
-              <div><dt>To</dt><dd>Sandra Bell</dd></div>
+              <div><dt>To</dt><dd>Sandra</dd></div>
               <div><dt>Field staff</dt><dd>One technician</dd></div>
               <div><dt>Availability</dt><dd>One branch before close</dd></div>
             </dl>
