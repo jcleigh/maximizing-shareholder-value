@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Investigate Apex’s Facilities and Purchasing departments in a 1997 executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=30">
-  <script type="module" src="facilities.mjs?v=28"></script>
+  <link rel="stylesheet" href="scene.css?v=32">
+  <script type="module" src="facilities.mjs?v=32"></script>
 </head>
 <body>
   <main class="deck">
@@ -27,11 +27,14 @@
               <p id="fullscreen-status" role="status" hidden></p>
             </div>
           </div>
-          <div class="quote" aria-label="Apex stock quote">
-            <span>APEX</span><strong id="apex-price">$24.00</strong>
-          </div>
           <div class="monitor">
             <div class="tape-picture">
+              <div id="orientation-view" class="view" hidden>
+                <video id="orientation-tape" aria-label="Apex new employee orientation tape" src="media/orientation.mp4?v=3" poster="media/orientation.jpg" playsinline preload="none">
+                  <track kind="captions" srclang="en" label="English" src="media/orientation.vtt">
+                </video>
+                <div id="orientation-caption" class="tape-caption" lang="en" hidden><span></span></div>
+              </div>
               <div id="entrance-view" class="view">
                 <video id="entrance" aria-label="Entering the Facilities office" playsinline muted preload="none" poster="media/facilities-entry.jpg?v=3" src="media/facilities-entry.mp4?v=3"></video>
               </div>
@@ -100,6 +103,22 @@
               </section>
             </div>
           </div>
+          <div id="orientation-actions" class="scene-actions" aria-label="Orientation controls" hidden>
+            <button id="orientation-play" type="button">Play</button>
+            <details id="orientation-transcript">
+              <summary>Transcript</summary>
+              <div class="osd-panel transport-panel">
+                <p>Welcome to Apex Business Systems. You’re our newest executive.</p>
+                <p>In each department, select a person to talk. Ask a follow-up when you can.</p>
+                <p>Open the records. Compare what you find, and jot down useful clues in My Notes.</p>
+                <p>When you’re ready, use the department computer to sign your decision.</p>
+                <p>Your earnings report shows what happened and how the decision moved Apex’s share price.</p>
+                <p>Your first assignment is Facilities.</p>
+              </div>
+            </details>
+            <button id="orientation-cc" type="button" aria-pressed="false" aria-label="Orientation captions">CC</button>
+            <button id="skip-orientation" type="button" aria-label="Skip orientation">Skip</button>
+          </div>
           <div id="entrance-actions" class="scene-actions">
             <button id="enter" type="button">Enter Facilities</button>
             <button id="skip-entrance" type="button" hidden>Skip entrance</button>
@@ -145,10 +164,19 @@
           </div>
           <section id="completion" class="completion" aria-labelledby="completion-heading" hidden>
             <div class="completion-card">
-              <h2 id="completion-heading" tabindex="-1">Facilities complete</h2>
-              <p id="completion-decision"></p>
-              <p id="completion-result"></p>
-              <p id="completion-price"></p>
+              <div id="report-content" class="report-content">
+                <p class="report-department">Apex · <span id="completion-department"></span></p>
+                <h2 id="completion-heading" tabindex="-1">Earnings report</h2>
+                <dl class="report-quotes" aria-label="Share price">
+                  <div><dt>Opening price</dt><dd id="completion-opening"></dd></div>
+                  <div><dt>Closing price</dt><dd id="completion-price"></dd></div>
+                </dl>
+                <div class="report-decision">
+                  <h3 id="completion-decision"></h3>
+                  <span id="completion-impact" class="report-impact"></span>
+                </div>
+                <p id="completion-result"></p>
+              </div>
               <div class="controls">
                 <button id="next-department" type="button" hidden>Continue to Purchasing</button>
                 <button id="restart" type="button">Restart Facilities</button>

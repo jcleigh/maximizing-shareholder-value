@@ -1,15 +1,23 @@
-import { advance, createRoom, missingEvidence, money, newRun, pricedOption, readSource, sign, signedMoney, terminalRequirements } from "../game.mjs?v=2";
+import { advance, createRoom, missingEvidence, money, newRun, readSource, sign, signedMoney, terminalRequirements } from "../game.mjs?v=2";
 import { assets, callLog } from "./maintenance.mjs?v=2";
 import { facilities, purchasing } from "./departments.mjs?v=5";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
 import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=10";
 
 const get = id => document.getElementById(id);
-const startsInPurchasing = new URLSearchParams(location.search).get("department") === "purchasing";
+const route = new URLSearchParams(location.search);
+const startsInPurchasing = route.get("department") === "purchasing";
+const startsWithOrientation = route.get("orientation") === "1" && !startsInPurchasing;
 const run = newRun();
 let room = createRoom(run);
 let chapter = facilities;
 const entrance = get("entrance");
+const orientationTape = get("orientation-tape");
+const orientationPlay = get("orientation-play");
+const orientationTranscript = get("orientation-transcript");
+const orientationCaptions = get("orientation-cc");
+const orientationCaption = get("orientation-caption");
+const orientationTrack = orientationTape.textTracks[0];
 const followup = get("followup");
 const officeIdle = get("office-idle");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,6 +38,7 @@ const decisionForm = get("decision-form");
 const signButton = get("sign-decision");
 const caseStatus = get("case-status");
 const views = {
+  orientation: [get("orientation-view"), get("orientation-actions")],
   entrance: [get("entrance-view"), get("entrance-actions")],
   office: [get("office-view")],
   records: [get("records-view"), get("records-actions")],
@@ -47,6 +56,7 @@ let controlsTimeout;
 function nextStep() {
   const consulted = room.reviewed.has(0);
   const readRecord = room.reviewed.has(1) || room.reviewed.has(2);
+  if (currentView === "orientation") return "Watch the orientation tape before visiting Facilities.";
   if (currentView === "entrance") return chapter.entryHint;
   if (currentView === "conversation") {
     if (followupAsked && consulted) {
@@ -134,6 +144,30 @@ function enterOffice() {
   showView("office", "office-view");
 }
 
+function finishOrientation() {
+  if (currentView !== "orientation") return;
+  orientationTape.pause();
+  orientationTranscript.open = false;
+  showView("entrance", "enter");
+}
+
+function playOrientation() {
+  orientationTranscript.open = false;
+  orientationTape.play().catch(error => {
+    if (currentView !== "orientation") return;
+    if (orientationTape.error) showOrientationTranscript();
+    else if (error.name !== "AbortError") orientationPlay.focus({ preventScroll: true });
+  });
+}
+
+function showOrientationTranscript() {
+  if (currentView !== "orientation") return;
+  orientationPlay.hidden = true;
+  orientationCaptions.hidden = true;
+  orientationCaption.hidden = true;
+  orientationTranscript.open = true;
+}
+
 function leaveConversation() {
   pauseConversation();
   showView("office", "talk");
@@ -216,12 +250,10 @@ function populateDecision() {
     if (option.flag === chapter.selectiveFlag) radio.id = "targeted-decision";
     const title = document.createElement("span");
     title.textContent = option.name;
-    const delta = document.createElement("strong");
-    delta.textContent = signedMoney(pricedOption(run, option).cents);
     const reason = document.createElement("small");
     reason.id = "decision-reason-" + index;
     radio.setAttribute("aria-describedby", reason.id);
-    label.append(radio, title, delta, reason);
+    label.append(radio, title, reason);
     panel.append(label);
   }
 }
@@ -235,9 +267,7 @@ function optionRestriction(option) {
 
 function updateDecision() {
   const requirements = terminalRequirements(room);
-  get("decision-requirements").textContent = requirements.length
-    ? requirements.join(" ")
-    : "Amounts show the quote change on signing.";
+  get("decision-requirements").textContent = requirements.join(" ");
   for (const radio of decisionForm.querySelectorAll("input")) {
     const option = room.file.options[Number(radio.value)];
     const targeted = option.flag === chapter.selectiveFlag;
@@ -249,22 +279,27 @@ function updateDecision() {
   signButton.disabled = !selected || Boolean(optionRestriction(room.file.options[Number(selected.value)]));
 }
 
-function showCompletion() {
+function showCompletion(previousPrice) {
   currentView = "complete";
   setMenuOpen(false);
   updateCaseStatus();
   updateOfficeIdle();
   updatePostIt();
-  get("apex-price").textContent = money(run.price);
   get("terminal-view").inert = true;
   get("terminal-actions").hidden = true;
-  get("completion-heading").textContent = room.file.department + " complete";
+  get("completion-department").textContent = room.file.department;
   get("next-department").hidden = chapter !== facilities;
   get("completion-decision").textContent = room.outcome.name;
   get("completion-result").textContent = room.outcome.result;
-  get("completion-price").textContent = signedMoney(room.outcome.cents) + " from the decision · New Apex quote " + money(run.price);
+  get("completion-opening").textContent = money(previousPrice);
+  get("completion-price").textContent = money(run.price);
+  const change = run.price - previousPrice;
+  const impact = get("completion-impact");
+  impact.textContent = signedMoney(change) + " per share";
+  impact.classList.toggle("loss", change < 0);
   get("completion").hidden = false;
-  get("completion-heading").focus();
+  get("report-content").scrollTop = 0;
+  get("completion-heading").focus({ preventScroll: true });
 }
 
 function loadChapter() {
@@ -329,6 +364,31 @@ get("renewal-copy").textContent = "Full renewal is due this quarter. Partial ren
 get("log-copy").textContent = room.file.sources[2].text;
 populateTable("vendor-schedule", assets);
 populateTable("call-log", callLog);
+function updateOrientationCaptions() {
+  const text = Array.from(orientationTrack.activeCues ?? [], cue => cue.text).join("\n");
+  orientationCaption.firstElementChild.textContent = text;
+  orientationCaption.hidden = !text;
+}
+
+orientationTrack.addEventListener("cuechange", updateOrientationCaptions);
+orientationCaptions.addEventListener("click", () => {
+  const enabled = orientationCaptions.getAttribute("aria-pressed") !== "true";
+  orientationCaptions.setAttribute("aria-pressed", String(enabled));
+  orientationTrack.mode = enabled ? "hidden" : "disabled";
+  updateOrientationCaptions();
+});
+orientationPlay.addEventListener("click", () => {
+  if (orientationTape.paused) playOrientation();
+  else orientationTape.pause();
+});
+orientationTape.addEventListener("play", () => { orientationPlay.textContent = "Pause"; });
+orientationTape.addEventListener("pause", () => { orientationPlay.textContent = "Play"; });
+orientationTape.addEventListener("ended", finishOrientation);
+orientationTape.addEventListener("error", showOrientationTranscript);
+orientationTranscript.addEventListener("toggle", () => {
+  if (orientationTranscript.open) orientationTape.pause();
+});
+get("skip-orientation").addEventListener("click", finishOrientation);
 workspace.addEventListener("pointermove", showPlaybackControls);
 menuToggle.addEventListener("click", () => setMenuOpen(menuPanel.hidden));
 document.addEventListener("click", event => {
@@ -441,7 +501,8 @@ decisionForm.addEventListener("submit", event => {
   const choice = decisionForm.querySelector("input:checked:not(:disabled)");
   if (!choice) return;
   const index = Number(choice.value);
-  if (!optionRestriction(room.file.options[index]) && sign(room, index)) showCompletion();
+  const previousPrice = run.price;
+  if (!optionRestriction(room.file.options[index]) && sign(room, index)) showCompletion(previousPrice);
 });
 get("next-department").addEventListener("click", () => {
   if (chapter === facilities && room.outcome) startPurchasing();
@@ -449,4 +510,11 @@ get("next-department").addEventListener("click", () => {
 get("restart").addEventListener("click", () => location.reload());
 
 if (startsInPurchasing) startPurchasing();
-else loadChapter();
+else {
+  loadChapter();
+  if (startsWithOrientation) {
+    get("restart").textContent = "Restart orientation";
+    showView("orientation", "skip-orientation");
+    playOrientation();
+  }
+}

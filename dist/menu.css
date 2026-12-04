@@ -68,21 +68,12 @@ h1 {
   text-wrap: balance;
 }
 
-.premise, .instructions p {
+.premise {
   max-width: 34rem;
-  margin: 0;
+  margin: 1.25rem 0 0;
   color: #e0e5d9;
   font-size: clamp(0.96rem, 1.75vw, 1.08rem);
   line-height: 1.55;
-}
-
-.premise { margin-top: 1.25rem; }
-.instructions { margin-top: 1.25rem; }
-
-h2 {
-  margin: 0 0 0.3rem;
-  color: var(--phosphor);
-  font: 1.3rem / 1 var(--osd);
 }
 
 a { color: inherit; text-underline-offset: 0.18em; }
@@ -132,6 +123,6 @@ a:focus-visible { outline: 2px solid #f0d798; outline-offset: 4px; }
 
   .orientation { min-height: auto; }
   .orientation-content { padding-top: clamp(2.8rem, 12vw, 5rem); }
-  .premise, .instructions { margin-top: 1rem; }
+  .premise { margin-top: 1rem; }
   .room-links { margin-top: 1.35rem; }
 }
