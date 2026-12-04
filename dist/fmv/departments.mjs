@@ -32,6 +32,17 @@ export const facilities = {
 
 export const purchasing = {
   staff: "Ken",
+  mainframe: true,
+  media: {
+    entrance: "purchasing-entry",
+    entryVersion: 4,
+    office: "media/purchasing-office.jpg?v=3",
+    officeAlt: "Ken looks down at the inventory report in his hands, beside a CRT terminal and a tray of paperwork.",
+    idle: "media/purchasing-idle.mp4?v=2",
+    records: "media/purchasing-records.jpg",
+    recordsAlt: "A folded inventory report, a fax, and a yellow notepad with a pen on the desk.",
+  },
+  notesPrompt: "Model, bin tag…",
   documents: ["fax", "aging"],
   decisionTitle: "Apex Mainframe · Inventory Disposal",
   decisionName: "Purchasing stock sale",
@@ -64,5 +75,34 @@ export const purchasing = {
     opening: "Head office calls these parts surplus. A twelve-dollar relay keeps a twenty-thousand-dollar machine running. Some replacements take two weeks to come in.",
     question: "What would you sell?",
     reply: "Sell the discontinued models on the buyer’s fax. Match those model numbers to the bin tags in the aging report. Keep the service drawer stocked.",
+  },
+};
+
+export const serviceDesk = {
+  staff: "Sandra",
+  mainframe: true,
+  media: {
+    entrance: "service-desk-entry",
+    office: "media/service-desk-office.jpg",
+    officeAlt: "Sandra reads a dispatch slip at her desk, beside a multiline telephone and a CRT terminal.",
+    idle: "media/service-desk-idle.mp4",
+    records: "media/service-desk-records.jpg",
+    recordsAlt: "A client service agreement and a contractor fax sit beside a yellow notepad.",
+  },
+  notesPrompt: "Branch, deadline, vendor coverage…",
+  documents: ["backup", "sla"],
+  decisionTitle: "Apex Mainframe · Service Dispatch",
+  decisionName: "Service Desk callout policy",
+  decisionLegend: "Coverage policy",
+  entryHint: "Enter Service Desk. Two branches are waiting on one technician.",
+  signHint: "The technician has been paged. Set the evening callout policy and sign it.",
+  conversation: {
+    still: "media/sandra.jpg?v=2",
+    alt: "Sandra Bell looks up from the dispatch slip at her desk, beside the phone and CRT terminal.",
+    introductionMedia: { base: "media/sandra-opening", version: 2, label: "Sandra introduces the two service calls" },
+    replyMedia: { base: "media/sandra-followup", version: 2, label: "Sandra explains what the evening shift can authorize" },
+    opening: "Raleigh wants to finish an install. Omaha has a machine down. We have one tech left. Check Omaha’s vendor coverage before you page anyone.",
+    question: "What can the evening shift authorize?",
+    reply: "We can page a technician, but we can’t sign a work order. Give the evening lead a small budget and we can handle routine callouts.",
   },
 };

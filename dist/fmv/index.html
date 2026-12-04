@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Investigate Apex’s Facilities and Purchasing departments in a 1997 executive orientation tape.">
+  <meta name="description" content="Investigate Apex’s Facilities, Purchasing, and Service Desk departments in a 1997 executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=32">
-  <script type="module" src="facilities.mjs?v=32"></script>
+  <link rel="stylesheet" href="scene.css?v=35">
+  <script type="module" src="facilities.mjs?v=38"></script>
 </head>
 <body>
   <main class="deck">
@@ -66,9 +66,22 @@
                   <header class="terminal-titlebar">
                     <h2 id="terminal-heading" tabindex="-1">Apex Contract Approval</h2>
                   </header>
+                  <form id="routing-form" class="terminal-form" hidden>
+                    <div class="terminal-content" tabindex="0" aria-label="Incoming service calls">
+                      <h3>One technician. Two calls.</h3>
+                      <div class="dispatch-tickets">
+                        <article><h4>Omaha · Repair</h4><p>Machine down. The branch is waiting for a response under its service agreement.</p></article>
+                        <article><h4>Raleigh · Installation</h4><p>One appointment remains today. If it slips, the branch must rebook.</p></article>
+                      </div>
+                      <p id="routing-requirements"></p>
+                      <fieldset id="routing-options"><legend>Page the contractor</legend></fieldset>
+                    </div>
+                    <div class="terminal-buttons"><button id="page-technician" type="submit" disabled>Send page</button></div>
+                  </form>
                   <form id="decision-form" class="terminal-form">
                     <div class="terminal-content" tabindex="0" aria-label="Renewal options">
                       <h3 id="terminal-case">Facilities maintenance renewal</h3>
+                      <p id="routing-summary" hidden></p>
                       <p id="decision-requirements"></p>
                       <fieldset>
                         <legend id="decision-legend">Coverage option</legend>
@@ -171,6 +184,7 @@
                   <div><dt>Opening price</dt><dd id="completion-opening"></dd></div>
                   <div><dt>Closing price</dt><dd id="completion-price"></dd></div>
                 </dl>
+                <div id="completion-events" class="report-events" hidden></div>
                 <div class="report-decision">
                   <h3 id="completion-decision"></h3>
                   <span id="completion-impact" class="report-impact"></span>
@@ -293,6 +307,51 @@
               <thead><tr><th scope="col">Bin</th><th scope="col">Model</th><th scope="col">Description</th><th scope="col">Last issue</th></tr></thead>
               <tbody id="inventory-lots"></tbody>
             </table>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="backup-dialog" class="paper-dialog renewal-dialog" aria-labelledby="backup-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Contractor fax">
+          <article class="document renewal-form fax-sheet">
+            <header class="renewal-letterhead">
+              <p>Midwest Equipment Service · Dispatch fax</p>
+              <h2 id="backup-title" tabindex="-1">Backup coverage quote</h2>
+            </header>
+            <dl class="renewal-fields">
+              <div><dt>To</dt><dd>Sandra Bell</dd></div>
+              <div><dt>Field staff</dt><dd>One technician</dd></div>
+              <div><dt>Availability</dt><dd>One branch before close</dd></div>
+            </dl>
+            <p id="backup-copy"></p>
+            <p>Choose which branch gets today’s slot. Raleigh’s install can be moved to next week.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="sla-dialog" class="paper-dialog renewal-dialog" aria-labelledby="sla-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Client service agreement">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead">
+              <p>Apex Business Systems · Branch services</p>
+              <h2 id="sla-title" tabindex="-1">Client service agreement</h2>
+            </header>
+            <p id="sla-copy"></p>
+            <aside class="margin-note" id="dispatch-coverage"></aside>
+            <section id="dispatch-notices" hidden>
+              <h3>Omaha incident notes</h3>
+              <ul id="dispatch-notice-list"></ul>
+            </section>
           </article>
         </div>
       </div>

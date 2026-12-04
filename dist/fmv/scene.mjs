@@ -98,7 +98,7 @@ function setClipMedia(clip, media) {
   if (media) {
     const version = media.version ? "?v=" + media.version : "";
     clip.src = media.base + ".mp4" + version;
-    clip.poster = media.base + ".jpg";
+    clip.poster = media.base + ".jpg" + version;
     track.src = media.base + ".vtt" + version;
     clip.setAttribute("aria-label", media.label);
   } else {

@@ -1,6 +1,6 @@
 # Maximizing Shareholder Value
 
-A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The playable orientation covers Facilities and Purchasing.
+A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The playable orientation covers Facilities, Purchasing, and Service Desk.
 
 ## Play locally
 
@@ -10,7 +10,7 @@ Run this from the repository root with Python 3.
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The main menu also has testing links for Facilities and Purchasing.
+Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The main menu also has testing links for all three departments.
 
 Click people and objects in each office to talk, inspect records, or open the decision terminal. Use **My notes** to keep track of clues while you work.
 
@@ -47,4 +47,4 @@ node --test
 
 Upload the **contents** of `dist/` to a static HTTPS host, keeping the folder structure intact. The game can live at the root or under a subdirectory. The host needs to serve `.mjs` files with a JavaScript MIME type.
 
-Before sharing the URL, play through the hosted FMV build and check the conversation audio, captions, and handoff from Facilities to Purchasing.
+Before sharing the URL, play through the hosted FMV build and check the conversation audio, captions, and handoffs between departments.

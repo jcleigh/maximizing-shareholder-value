@@ -1,14 +1,17 @@
-import { advance, createRoom, missingEvidence, money, newRun, readSource, sign, signedMoney, terminalRequirements } from "../game.mjs?v=2";
+import { advance, createRoom, missingEvidence, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=2";
 import { assets, callLog } from "./maintenance.mjs?v=2";
-import { facilities, purchasing } from "./departments.mjs?v=5";
+import { facilities, purchasing, serviceDesk } from "./departments.mjs?v=10";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
-import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=10";
+import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=11";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
-const startsInPurchasing = route.get("department") === "purchasing";
-const startsWithOrientation = route.get("orientation") === "1" && !startsInPurchasing;
+const chapters = [facilities, purchasing, serviceDesk];
+const chapterKeys = ["facilities", "purchasing", "service-desk"];
+const firstChapter = Math.max(0, chapterKeys.indexOf(route.get("department")));
+const startsWithOrientation = route.get("orientation") === "1" && firstChapter === 0;
 const run = newRun();
+let openingPrice = run.price;
 let room = createRoom(run);
 let chapter = facilities;
 const entrance = get("entrance");
@@ -35,6 +38,7 @@ const coveragePicker = get("coverage-picker");
 const coverageForm = get("coverage-form");
 const coverageFeedback = get("coverage-feedback");
 const decisionForm = get("decision-form");
+const routingForm = get("routing-form");
 const signButton = get("sign-decision");
 const caseStatus = get("case-status");
 const views = {
@@ -50,6 +54,7 @@ const paperHotspots = document.querySelectorAll("[data-source]");
 let currentView = "entrance";
 let terminalReturnView = "office";
 let coverageSolved = false;
+let routingChange = 0;
 let postItOpen = false;
 let controlsTimeout;
 
@@ -65,6 +70,11 @@ function nextStep() {
     return consulted
       ? "Ask a follow-up or return to the office."
       : "Listen to " + chapter.staff + " or read the transcript.";
+  }
+  if (chapter === serviceDesk) {
+    if (!consulted) return "Talk to Sandra about the two incoming calls.";
+    if (!dispatchRecordsRead()) return "Read the backup quote and client service agreement before routing the technician.";
+    return room.routing ? chapter.signHint : "Use the computer to send the available technician to one branch.";
   }
   if (currentView === "terminal") {
     if (!coveragePicker.hidden) return chapter.picker.instruction;
@@ -232,6 +242,31 @@ function populateCoverage() {
   }
 }
 
+function dispatchRecordsRead() {
+  return room.reviewed.has(1) && room.reviewed.has(2);
+}
+
+function routingRequirements() {
+  const requirements = [];
+  if (!room.reviewed.has(0)) requirements.push("Speak to Sandra at the dispatch desk.");
+  if (!dispatchRecordsRead()) requirements.push("Review the backup quote and the service agreement.");
+  return requirements;
+}
+
+function updateRouting() {
+  const pending = chapter === serviceDesk && !room.routing;
+  routingForm.hidden = !pending;
+  decisionForm.hidden = pending;
+  const summary = get("routing-summary");
+  summary.hidden = !room.routing;
+  summary.textContent = room.routing?.result ?? "";
+  if (!pending) return;
+  const requirements = routingRequirements();
+  get("routing-requirements").textContent = requirements.join(" ");
+  get("routing-options").disabled = requirements.length > 0;
+  get("page-technician").disabled = requirements.length > 0 || !routingForm.querySelector("input:checked");
+}
+
 function updateCoverageCount() {
   const marked = coverageForm.querySelectorAll("input:checked").length;
   get("coverage-count").textContent = marked + " of " + chapter.picker.count + " marked";
@@ -266,6 +301,7 @@ function optionRestriction(option) {
 }
 
 function updateDecision() {
+  updateRouting();
   const requirements = terminalRequirements(room);
   get("decision-requirements").textContent = requirements.join(" ");
   for (const radio of decisionForm.querySelectorAll("input")) {
@@ -279,6 +315,28 @@ function updateDecision() {
   signButton.disabled = !selected || Boolean(optionRestriction(room.file.options[Number(selected.value)]));
 }
 
+function reportEvents() {
+  const report = get("completion-events");
+  const events = room.notices.map(notice => ({ name: notice.reason, change: notice.change, result: notice.text }));
+  if (room.routing) events.push({ name: room.routing.name, change: routingChange, result: room.routing.result });
+  report.hidden = !events.length;
+  report.replaceChildren();
+  for (const event of events) {
+    const row = document.createElement("div");
+    row.className = "report-decision";
+    const name = document.createElement("h3");
+    name.textContent = event.name;
+    const amount = document.createElement("span");
+    amount.className = "report-impact";
+    amount.classList.toggle("loss", event.change < 0);
+    amount.textContent = signedMoney(event.change) + " per share";
+    const result = document.createElement("p");
+    result.textContent = event.result;
+    row.append(name, amount, result);
+    report.append(row);
+  }
+}
+
 function showCompletion(previousPrice) {
   currentView = "complete";
   setMenuOpen(false);
@@ -288,11 +346,14 @@ function showCompletion(previousPrice) {
   get("terminal-view").inert = true;
   get("terminal-actions").hidden = true;
   get("completion-department").textContent = room.file.department;
-  get("next-department").hidden = chapter !== facilities;
+  const next = get("next-department");
+  next.hidden = chapter === serviceDesk;
+  next.textContent = chapter === facilities ? "Continue to Purchasing" : "Continue to Service Desk";
   get("completion-decision").textContent = room.outcome.name;
   get("completion-result").textContent = room.outcome.result;
-  get("completion-opening").textContent = money(previousPrice);
+  get("completion-opening").textContent = money(openingPrice);
   get("completion-price").textContent = money(run.price);
+  reportEvents();
   const change = run.price - previousPrice;
   const impact = get("completion-impact");
   impact.textContent = signedMoney(change) + " per share";
@@ -315,43 +376,65 @@ function loadChapter() {
     button.firstElementChild.textContent = sources[index].label;
   }
   get("terminal-heading").textContent = chapter.decisionTitle;
+  get("terminal-view").classList.toggle("mainframe", Boolean(chapter.mainframe));
   get("terminal-case").textContent = chapter.decisionName;
   get("decision-legend").textContent = chapter.decisionLegend;
   decisionForm.querySelector(".terminal-content").setAttribute("aria-label", chapter.decisionLegend);
-  coverageForm.querySelector(".terminal-content").setAttribute("aria-label", chapter.picker.itemLabel);
-  get("coverage-picker-title").textContent = chapter.picker.title;
-  get("check-coverage").textContent = chapter.picker.apply;
-  get("item-label").textContent = chapter.picker.itemLabel;
-  populateCoverage();
-  updateCoverageCount();
+  if (chapter.picker) {
+    coverageForm.querySelector(".terminal-content").setAttribute("aria-label", chapter.picker.itemLabel);
+    get("coverage-picker-title").textContent = chapter.picker.title;
+    get("check-coverage").textContent = chapter.picker.apply;
+    get("item-label").textContent = chapter.picker.itemLabel;
+    populateCoverage();
+    updateCoverageCount();
+  }
   populateDecision();
   updateDecision();
   updateCaseStatus();
 }
 
-function startPurchasing() {
-  advance(run);
+function startChapter(index) {
+  while (run.caseIndex < index) advance(run);
+  openingPrice = run.price;
   room = createRoom(run);
-  chapter = purchasing;
+  chapter = chapters[index];
   coverageSolved = false;
-  document.title = "Purchasing · Maximizing Shareholder Value";
-  get("department-scene").classList.add("purchasing");
+  routingChange = 0;
+  const { department } = room.file;
+  const { media } = chapter;
+  document.title = department + " · Maximizing Shareholder Value";
+  const scene = get("department-scene");
+  scene.classList.toggle("purchasing", chapter === purchasing);
+  scene.classList.toggle("service-desk", chapter === serviceDesk);
   officeIdle.classList.remove("is-playing");
-  officeIdle.src = "media/purchasing-idle.mp4?v=2";
-  entrance.poster = "media/purchasing-entry.jpg?v=4";
-  entrance.src = "media/purchasing-entry.mp4?v=4";
-  entrance.setAttribute("aria-label", "Entering the Purchasing office");
-  get("office-image").src = "media/purchasing-office.jpg?v=3";
-  get("office-image").alt = "Ken looks down at the inventory report in his hands, beside a CRT terminal and a tray of paperwork.";
-  get("records-image").src = "media/purchasing-records.jpg";
-  get("records-image").alt = "A folded inventory report, a fax, and a yellow notepad with a pen on the desk.";
-  postItText.placeholder = "Model, bin tag…";
+  officeIdle.src = media.idle;
+  const entryVersion = media.entryVersion ? "?v=" + media.entryVersion : "";
+  entrance.poster = "media/" + media.entrance + ".jpg" + entryVersion;
+  entrance.src = "media/" + media.entrance + ".mp4" + entryVersion;
+  entrance.setAttribute("aria-label", "Entering the " + department + " office");
+  get("office-image").src = media.office;
+  get("office-image").alt = media.officeAlt;
+  get("records-image").src = media.records;
+  get("records-image").alt = media.recordsAlt;
+  postItText.placeholder = chapter.notesPrompt;
   setConversation(chapter.conversation);
-  get("aging-copy").textContent = room.file.sources[2].text;
-  get("purchasing-fax-note").hidden = !run.flags.has("maintenance-cut");
-  populateTable("fax-models", offeredModels);
-  populateTable("inventory-lots", inventoryLots);
-  get("restart").textContent = startsInPurchasing ? "Restart Purchasing" : "Restart orientation";
+  const canceledMaintenance = run.flags.has("maintenance-cut");
+  if (chapter === purchasing) {
+    get("aging-copy").textContent = room.file.sources[2].text;
+    get("purchasing-fax-note").hidden = !canceledMaintenance;
+  } else {
+    get("backup-copy").textContent = room.file.sources[1].text;
+    get("sla-copy").textContent = room.file.sources[2].text;
+    get("dispatch-coverage").textContent = canceledMaintenance ? triage.uncovered : triage.covered;
+    get("dispatch-notices").hidden = !room.notices.length;
+    for (const notice of room.notices) {
+      const item = document.createElement("li");
+      item.textContent = notice.text;
+      get("dispatch-notice-list").append(item);
+    }
+  }
+  if (firstChapter === 0) get("restart").textContent = "Restart orientation";
+  else if (firstChapter === index) get("restart").textContent = "Restart " + department;
   get("completion").hidden = true;
   get("terminal-view").inert = false;
   get("enter").disabled = false;
@@ -364,6 +447,21 @@ get("renewal-copy").textContent = "Full renewal is due this quarter. Partial ren
 get("log-copy").textContent = room.file.sources[2].text;
 populateTable("vendor-schedule", assets);
 populateTable("call-log", callLog);
+populateTable("fax-models", offeredModels);
+populateTable("inventory-lots", inventoryLots);
+for (const [index, option] of triage.options.entries()) {
+  const label = document.createElement("label");
+  label.className = "decision-option";
+  label.className = "decision-option";
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = "routing";
+  radio.value = index;
+  const title = document.createElement("span");
+  title.textContent = option.name;
+  label.append(radio, title);
+  get("routing-options").append(label);
+}
 function updateOrientationCaptions() {
   const text = Array.from(orientationTrack.activeCues ?? [], cue => cue.text).join("\n");
   orientationCaption.firstElementChild.textContent = text;
@@ -496,6 +594,16 @@ decisionForm.addEventListener("change", event => {
   if (event.target.id === "targeted-decision" && !coverageSolved) openCoveragePicker();
   else updateCaseStatus();
 });
+routingForm.addEventListener("change", updateRouting);
+routingForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const selected = routingForm.querySelector("input:checked:not(:disabled)");
+  if (!selected || routingRequirements().length || !resolveTriage(room, Number(selected.value))) return;
+  routingChange = run.event.cents;
+  updateDecision();
+  updateCaseStatus();
+  get("terminal-heading").focus({ preventScroll: true });
+});
 decisionForm.addEventListener("submit", event => {
   event.preventDefault();
   const choice = decisionForm.querySelector("input:checked:not(:disabled)");
@@ -505,11 +613,11 @@ decisionForm.addEventListener("submit", event => {
   if (!optionRestriction(room.file.options[index]) && sign(room, index)) showCompletion(previousPrice);
 });
 get("next-department").addEventListener("click", () => {
-  if (chapter === facilities && room.outcome) startPurchasing();
+  if (run.caseIndex < chapters.length - 1 && room.outcome) startChapter(run.caseIndex + 1);
 });
 get("restart").addEventListener("click", () => location.reload());
 
-if (startsInPurchasing) startPurchasing();
+if (firstChapter) startChapter(firstChapter);
 else {
   loadChapter();
   if (startsWithOrientation) {
