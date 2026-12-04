@@ -1,6 +1,6 @@
 # Maximizing Shareholder Value
 
-A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The playable orientation covers Facilities, Purchasing, and Service Desk.
+A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The opening chapters now reach Personnel after Facilities, Purchasing, Service Desk, and the basement IT detour.
 
 ## Play locally
 
@@ -10,7 +10,7 @@ Run this from the repository root with Python 3.
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The **Room testing** links open Facilities, Purchasing, Service Desk, or the basement IT detour directly.
+Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The **Room testing** links open any playable department or the basement IT detour directly.
 
 Click people and objects in each office to talk, inspect records, or open the decision terminal. Use **My notes** to keep track of clues while you work.
 
@@ -58,13 +58,13 @@ node --test
 
 1. **Write the case first.** Start with the case in [`dist/cases.mjs`](dist/cases.mjs) if one exists. Draft the assignment, short dialogue and follow-up, two physical records, the puzzle answer, and the decision outcomes together. The shared terminal expects the staff conversation at source index `0` and the two records at `1` and `2`. Decision price changes, evidence requirements, and downstream consequences belong in the game data.
 2. **Wire a playable pass before producing video.** Use Purchasing as the room configuration example in [`dist/fmv/departments.mjs`](dist/fmv/departments.mjs). Set the room media, document IDs, terminal labels, conversation, and hints. Use the shared office and records views and the conversation player’s written fallback. For a selection puzzle like Facilities or Purchasing, reuse `picker` and match `selectiveFlag` to the gated decision. Follow the existing `<document-id>-dialog` structure in [`dist/fmv/index.html`](dist/fmv/index.html) so each record opens separately and supports My notes. Set hotspot coordinates in [`dist/fmv/scene.css`](dist/fmv/scene.css).
-3. **Connect the normal route and testing shortcut.** Register the chapter and its URL key in [`dist/fmv/facilities.mjs`](dist/fmv/facilities.mjs), and add a temporary link under **Room testing** in [`dist/index.html`](dist/index.html). Keep the shortcut out of orientation dialogue and transcripts.
+3. **Connect the normal route and testing shortcut.** Give the chapter a URL `key` and the matching game `caseId`, then add it to the ordered FMV chapters in [`dist/fmv/facilities.mjs`](dist/fmv/facilities.mjs). Add a temporary link under **Room testing** in [`dist/index.html`](dist/index.html). Keep the shortcut out of orientation dialogue and transcripts.
 4. **Finish the media.** Add the entrance MP4 and its poster, office and records stills, office idle, dialogue MP4s, matching posters and VTT files, and a footage-based conversation idle under [`dist/fmv/media/`](dist/fmv/media/). Use a shared filename stem for each dialogue MP4, JPG, and VTT. Check the in-game 4:3 crop before accepting the framing. If the room needs ambience, loop clean room tone continuously and stop it during voiced footage and when the player leaves.
 5. **Play both routes.** Run `node --test`, then test from the room shortcut and by proceeding from the previous earnings report. Check the entrance and hover targets, dialogue and captions, notes, early terminal access, an incorrect answer and retry, and the signed decision and share-price report. Check full screen, a narrow viewport, and reduced motion. For a detour like basement IT, verify that leaving and returning preserves the original room’s notes, evidence, and pending choice.
 
 #### Crossing into the next module
 
-The FMV sequence currently assumes a single game module and ends at Service Desk. When adding Personnel or another room in a later module, update the chapter lookup and advancement to handle both `moduleIndex` and `caseIndex`. The game engine’s `advance()` resets the case index at each module boundary. Make the earnings report’s **Continue** action use the next chapter, and check `startChapter()` and `nextStep()` for room-specific setup and puzzle hints.
+The FMV sequence maps chapter IDs to the engine’s ordered cases. Service Desk to Personnel crosses the first module boundary, where the engine resets its per-module case index. Use the shared **Continue** action so prior decisions and financial consequences carry forward. Check `startChapter()` and `nextStep()` when a room needs its own setup or hints.
 
 ## Distribute
 

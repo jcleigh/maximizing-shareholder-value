@@ -237,6 +237,14 @@ body { margin: 0; }
 .service-desk .renewal { --left: 53%; --top: 5%; --width: 44%; --height: 60%; }
 .service-desk .notes-hotspot { --left: 34%; --top: 66%; --width: 32%; --height: 30%; }
 
+.personnel .marlene { --left: 15%; --top: 28%; --width: 33%; --height: 46%; }
+.personnel .terminal { --left: 70%; --top: 44%; --width: 28%; --height: 30%; }
+.personnel .records { --left: 54%; --top: 76%; --width: 43%; --height: 17%; }
+.personnel .schedule-hotspot { --left: 64%; --top: 8%; --width: 34%; --height: 34%; }
+.personnel .renewal { --left: 4%; --top: 22%; --width: 46%; --height: 38%; }
+.personnel .log { --left: 54%; --top: 22%; --width: 43%; --height: 38%; }
+.personnel .notes-hotspot { --left: 41%; --top: 66%; --width: 18%; --height: 20%; }
+
 .tape-picture::before {
   content: "";
   position: absolute;
@@ -578,6 +586,32 @@ summary { color: #d3dfd0; cursor: pointer; }
 .stock-printout th,
 .stock-printout tr:nth-child(even) { background: #dce4ce; }
 
+.call-volume-dialog { background: #88664d; }
+
+.call-volume-sheet {
+  --printout-rule: #6c7864;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid #aebda5;
+  background: #c4d0bb;
+  color: #30382d;
+  box-shadow: 2px 3px #4f392e66;
+}
+
+.call-volume-sheet .renewal-letterhead {
+  border-bottom: 1px dashed var(--printout-rule);
+}
+
+.call-volume-sheet .renewal-letterhead p,
+.call-volume-sheet th { color: inherit; }
+
+.call-volume-sheet th, .call-volume-sheet td { border-color: var(--printout-rule); }
+
+.call-volume-sheet > .margin-note {
+  margin: 0.8rem 0 0;
+  border-color: var(--printout-rule);
+  color: inherit;
+}
+
 .log-dialog {
   width: min(54rem, calc(100% - 1.5rem));
   border-color: #6e4b52;
@@ -626,6 +660,39 @@ summary { color: #d3dfd0; cursor: pointer; }
 .asset-grid label:has(:checked) { background: #becbdb; color: #18201e; }
 
 .terminal-view { background: #245451; }
+
+.shift-board-view { background: #3b3b34; }
+
+.shift-board {
+  position: absolute;
+  inset: var(--screen-gutter) var(--screen-gutter) var(--bottom-clearance);
+  z-index: 2;
+  height: fit-content;
+  max-height: calc(100% - var(--screen-gutter) - var(--bottom-clearance));
+  margin-block: auto;
+  overflow: auto;
+  padding: clamp(0.45rem, 2.5cqw, 1.2rem);
+  border: clamp(3px, 0.9cqw, 7px) ridge #aab0ac;
+  color: #222e35;
+  background: #e5e7df;
+  color-scheme: light;
+  font: clamp(0.74rem, 2.5cqw, 1.05rem) / 1.35 "Courier New", monospace;
+}
+
+.shift-board h2 { margin: 0; font: bold 1.35em / 1.2 Arial, sans-serif; }
+.shift-board p { margin: 0.32em 0 0.55em; }
+.shift-board fieldset { min-width: 0; margin: 0 0 0.45em; padding: 0.25em 0.4em 0.35em; border: 1px solid #899592; }
+.shift-board legend { padding-inline: 0.25em; font-weight: bold; }
+.shift-dispatch-note { padding-inline-start: 0.45em; border-inline-start: 2px solid #614b2d; }
+.shift-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25em; }
+.shift-slots button { display: grid; align-content: space-between; min-height: clamp(2.55rem, 8cqw, 5.2rem); gap: 0.15em; padding: 0.25em; text-align: center; border: 1px dashed #82908e; color: #283437; background: #f7f7ef; }
+.shift-slots button:not(:disabled):hover { background: #d7e1eb; }
+.shift-magnet { padding: 0.15em; background: #334d66; color: #f4f6ec; box-shadow: 1px 2px #182e40; visibility: hidden; }
+.shift-slots [aria-pressed="true"] .shift-magnet { visibility: visible; }
+.shift-feedback:empty { display: none; }
+.shift-board > button { padding: 0.3em 0.6em; }
+.shift-board :focus-visible { outline-color: #385888; outline-offset: 1px; }
+.scene-workspace:has(> .post-it:not([hidden])) .shift-board { inset-inline-end: calc(var(--note-width) + 2 * var(--screen-gutter)); }
 
 .dispatch-failure { background: #020302; }
 .dispatch-failure-screen {
@@ -1024,6 +1091,7 @@ summary { color: #d3dfd0; cursor: pointer; }
   .scene-workspace > .post-it { position: static; width: 100%; margin-block-start: 0.65rem; }
   .scene-workspace > .post-it textarea { height: 4rem; min-height: 4rem; }
   .scene-workspace:has(> .post-it:not([hidden])) .terminal-window { inset-inline-end: var(--screen-gutter); }
+  .scene-workspace:has(> .post-it:not([hidden])) .shift-board { inset-inline-end: var(--screen-gutter); }
   .completion { padding-inline-start: var(--controls-start); }
   .completion .controls { gap: 0.35rem 0.55rem; }
   .completion button { padding: 0.3rem 0.45rem; }

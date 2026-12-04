@@ -1,23 +1,26 @@
-import { advance, createRoom, missingEvidence, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=3";
+import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=3";
 import { assets, callLog } from "./maintenance.mjs?v=2";
-import { facilities, purchasing, serviceDesk } from "./departments.mjs?v=15";
+import { facilities, purchasing, serviceDesk, personnel } from "./departments.mjs?v=19";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
 import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=15";
 import { createDispatchDetour } from "./dispatch-outage.mjs?v=19";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
+import { createShiftBoard } from "./shift-board.mjs";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
-const chapters = [facilities, purchasing, serviceDesk];
-const chapterKeys = ["facilities", "purchasing", "service-desk"];
+const chapters = [facilities, purchasing, serviceDesk, personnel];
+const cases = modules.flatMap(module => module.cases);
 const requestedDepartment = route.get("department");
 const startsInIt = requestedDepartment === "it";
-const firstChapter = Math.max(0, chapterKeys.indexOf(startsInIt ? "service-desk" : requestedDepartment));
+const firstChapter = Math.max(0, chapters.findIndex(entry => entry.key === (startsInIt ? "service-desk" : requestedDepartment)));
 const startsWithOrientation = route.get("orientation") === "1" && firstChapter === 0;
 const run = newRun();
 let openingPrice = run.price;
 let room = createRoom(run);
 let chapter = facilities;
+let chapterIndex = 0;
+let runCaseIndex = 0;
 const entrance = get("entrance");
 const orientationTape = get("orientation-tape");
 const orientationPlay = get("orientation-play");
@@ -52,6 +55,7 @@ const views = {
   records: [get("records-view"), get("records-actions")],
   conversation: [get("conversation-view"), get("conversation-actions")],
   terminal: [get("terminal-view"), get("terminal-actions")],
+  "shift-board": [get("shift-board-view"), get("shift-board-actions")],
   "dispatch-failure": [get("dispatch-failure-view")],
   "outage-conversation": [get("outage-conversation-view"), get("outage-actions")],
   "it-entrance": [get("it-entrance-view"), get("it-entrance-actions")],
@@ -63,7 +67,8 @@ const paperDialogs = [...document.querySelectorAll(".paper-dialog")];
 const paperHotspots = document.querySelectorAll("[data-source]");
 let currentView = "entrance";
 let terminalReturnView = "office";
-let coverageSolved = false;
+let shiftBoardReturnView = "office";
+let puzzleSolved = false;
 let routingChange = 0;
 let postItOpen = false;
 let controlsTimeout;
@@ -71,6 +76,18 @@ const detour = createDispatchDetour({
   showView, showPaper,
   returnToServiceDesk() {
     showView("office", "office-view");
+  },
+});
+const shiftBoard = createShiftBoard({
+  view: get("shift-board-view"),
+  getRequirements() {
+    if (!room.reviewed.has(0)) return "Talk to Rita about the handoff before checking the schedule.";
+    if (!room.reviewed.has(1) || !room.reviewed.has(2)) return "Read the payroll sheet and call-volume printout before checking the schedule.";
+    return "";
+  },
+  onVerified() {
+    puzzleSolved = true;
+    updateCaseStatus();
   },
 });
 
@@ -94,9 +111,13 @@ function nextStep() {
     if (!dispatchRecordsRead()) return "Read the backup quote and client service agreement before routing the technician.";
     return room.routing ? chapter.signHint : "Use the computer to send the available technician to one branch.";
   }
+  const puzzle = chapter.picker ?? chapter.schedule;
+  if (currentView === "shift-board") {
+    return puzzleSolved ? chapter.signHint : "Use the payroll and call-volume records to place both crews.";
+  }
   if (currentView === "terminal") {
     if (!coveragePicker.hidden) return chapter.picker.instruction;
-    if (coverageSolved && get("targeted-decision").checked) return chapter.picker.verified + " Sign the decision when you’re ready.";
+    if (puzzleSolved && get("targeted-decision").checked) return puzzle.verified + " Sign the decision when you’re ready.";
     return consulted && readRecord
       ? chapter.signHint
       : "Check the terminal for what you need before signing.";
@@ -104,13 +125,13 @@ function nextStep() {
   if (currentView === "records") {
     if (!readRecord) return "Open either record to meet the paperwork requirement.";
     if (!consulted) return "Paperwork reviewed. Talk to " + chapter.staff + " before filing a decision.";
-    if (!coverageSolved) return chapter.recordsHint;
+    if (!puzzleSolved) return chapter.recordsHint;
   } else {
     if (!consulted) return chapter.officeHint;
     if (!readRecord) return "Inspect the records on " + chapter.staff + "’s desk. You need to read at least one before signing.";
-    if (!coverageSolved) return chapter.puzzleHint;
+    if (!puzzleSolved) return chapter.puzzleHint;
   }
-  return chapter.picker.verified + " Open the decision terminal to choose and sign.";
+  return puzzle.verified + " Open the decision terminal to choose and sign.";
 }
 
 function updateCaseStatus() {
@@ -138,13 +159,13 @@ function updatePostIt() {
   const openPaper = paperDialogs.find(dialog => dialog.open);
   const host = openPaper ? openPaper.querySelector(".paper-spread") : workspace;
   if (postIt.parentElement !== host) host.append(postIt);
-  const supportsNotes = ["records", "terminal", "it-office", "it-panel"].includes(currentView);
+  const supportsNotes = ["records", "terminal", "shift-board", "it-office", "it-panel"].includes(currentView);
   postIt.hidden = !postItOpen || (!openPaper && !supportsNotes);
   for (const button of postItButtons) button.setAttribute("aria-expanded", String(!postIt.hidden));
 }
 
 function showPlaybackControls() {
-  if (!views[currentView].some(element => element.classList.contains("conversation-extras"))) return;
+  if (!views[currentView]?.some(element => element.classList.contains("conversation-extras"))) return;
   workspace.dataset.controls = "";
   clearTimeout(controlsTimeout);
   controlsTimeout = setTimeout(() => delete workspace.dataset.controls, 1800);
@@ -210,6 +231,22 @@ function openTerminal() {
   showView("terminal", "terminal-heading");
 }
 
+function openShiftBoard() {
+  shiftBoardReturnView = currentView;
+  get("shift-board-return-label").textContent = currentView === "terminal" ? "Back to terminal" : "Back to office";
+  showView("shift-board", "shift-board-title");
+}
+
+function closeShiftBoard() {
+  if (shiftBoardReturnView === "terminal") {
+    if (!puzzleSolved) get("targeted-decision").checked = false;
+    updateDecision();
+    showView("terminal", "targeted-decision");
+  } else {
+    showView("office", "open-shift-board");
+  }
+}
+
 function showPaper(dialog) {
   dialog.showModal();
   updatePostIt();
@@ -232,7 +269,7 @@ function openCoveragePicker() {
 
 function closeCoveragePicker() {
   const targeted = get("targeted-decision");
-  if (!coverageSolved) targeted.checked = false;
+  if (!puzzleSolved) targeted.checked = false;
   coveragePicker.hidden = true;
   decisionForm.inert = false;
   updateDecision();
@@ -317,7 +354,7 @@ function populateDecision() {
 function optionRestriction(option) {
   const missing = missingEvidence(room, option);
   if (missing.length) return "Required: " + missing.join(", ");
-  if (option.flag === chapter.selectiveFlag && !coverageSolved) return chapter.picker.restriction;
+  if (option.flag === chapter.selectiveFlag && !puzzleSolved) return (chapter.picker ?? chapter.schedule).restriction;
   return "";
 }
 
@@ -330,7 +367,7 @@ function updateDecision() {
     const targeted = option.flag === chapter.selectiveFlag;
     const restriction = optionRestriction(option);
     radio.disabled = requirements.length > 0 || (!targeted && Boolean(restriction));
-    get(radio.getAttribute("aria-describedby")).textContent = targeted && coverageSolved ? chapter.picker.verified : restriction;
+    get(radio.getAttribute("aria-describedby")).textContent = targeted && puzzleSolved ? (chapter.picker ?? chapter.schedule).verified : restriction;
   }
   const selected = decisionForm.querySelector("input:checked:not(:disabled)");
   signButton.disabled = !selected || Boolean(optionRestriction(room.file.options[Number(selected.value)]));
@@ -368,8 +405,9 @@ function showCompletion(previousPrice) {
   get("terminal-actions").hidden = true;
   get("completion-department").textContent = room.file.department;
   const next = get("next-department");
-  next.hidden = chapter === serviceDesk;
-  next.textContent = chapter === facilities ? "Continue to Purchasing" : "Continue to Service Desk";
+  const upcoming = chapters[chapterIndex + 1];
+  next.hidden = !upcoming;
+  if (upcoming) next.textContent = "Continue to " + cases.find(file => file.id === upcoming.caseId).department;
   get("completion-decision").textContent = room.outcome.name;
   get("completion-result").textContent = room.outcome.result;
   get("completion-opening").textContent = money(openingPrice);
@@ -415,11 +453,16 @@ function loadChapter() {
 }
 
 function startChapter(index) {
-  while (run.caseIndex < index) advance(run);
+  chapterIndex = index;
+  chapter = chapters[index];
+  const nextCaseIndex = cases.findIndex(file => file.id === chapter.caseId);
+  while (runCaseIndex < nextCaseIndex) {
+    advance(run);
+    runCaseIndex += 1;
+  }
   openingPrice = run.price;
   room = createRoom(run);
-  chapter = chapters[index];
-  coverageSolved = false;
+  puzzleSolved = false;
   routingChange = 0;
   const { department } = room.file;
   const { media } = chapter;
@@ -427,6 +470,8 @@ function startChapter(index) {
   const scene = get("department-scene");
   scene.classList.toggle("purchasing", chapter === purchasing);
   scene.classList.toggle("service-desk", chapter === serviceDesk);
+  scene.classList.toggle("personnel", chapter === personnel);
+  get("open-shift-board").hidden = !chapter.schedule;
   officeIdle.classList.remove("is-playing");
   officeIdle.src = media.idle;
   const entryVersion = media.entryVersion ? "?v=" + media.entryVersion : "";
@@ -443,7 +488,7 @@ function startChapter(index) {
   if (chapter === purchasing) {
     get("aging-copy").textContent = room.file.sources[2].text;
     get("purchasing-fax-note").hidden = !canceledMaintenance;
-  } else {
+  } else if (chapter === serviceDesk) {
     get("backup-copy").textContent = room.file.sources[1].text;
     get("sla-copy").textContent = room.file.sources[2].text;
     get("dispatch-coverage").textContent = canceledMaintenance ? triage.uncovered : triage.covered;
@@ -453,6 +498,9 @@ function startChapter(index) {
       item.textContent = notice.text;
       get("dispatch-notice-list").append(item);
     }
+  } else if (chapter === personnel) {
+    shiftBoard.reset();
+    get("shift-dispatch-note").hidden = !run.flags.has("desk-cut");
   }
   if (firstChapter === 0) get("restart").textContent = "Restart orientation";
   else if (firstChapter === index) get("restart").textContent = "Restart " + department;
@@ -576,6 +624,8 @@ for (const button of postItButtons) {
   });
 }
 for (const dialog of paperDialogs) dialog.addEventListener("close", updatePostIt);
+get("open-shift-board").addEventListener("click", openShiftBoard);
+get("leave-shift-board").addEventListener("click", closeShiftBoard);
 get("cancel-coverage").addEventListener("click", closeCoveragePicker);
 coveragePicker.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
@@ -588,7 +638,7 @@ coverageForm.addEventListener("change", () => {
 });
 coverageForm.addEventListener("submit", event => {
   event.preventDefault();
-  if (coverageSolved) return;
+  if (puzzleSolved) return;
   if (!room.reviewed.has(1) || !room.reviewed.has(2)) {
     coverageFeedback.textContent = chapter.picker.bothRecords;
     return;
@@ -602,13 +652,15 @@ coverageForm.addEventListener("submit", event => {
     coverageFeedback.textContent = chapter.picker.mismatch;
     return;
   }
-  coverageSolved = true;
+  puzzleSolved = true;
   closeCoveragePicker();
 });
 decisionForm.addEventListener("change", event => {
   updateDecision();
-  if (event.target.id === "targeted-decision" && !coverageSolved) openCoveragePicker();
-  else updateCaseStatus();
+  if (event.target.id === "targeted-decision" && !puzzleSolved) {
+    if (chapter.schedule) openShiftBoard();
+    else openCoveragePicker();
+  } else updateCaseStatus();
 });
 routingForm.addEventListener("change", () => {
   if (!routingRequirements().length && routingForm.querySelector("input:checked:not(:disabled)") && detour.interrupt()) return;
@@ -633,7 +685,7 @@ decisionForm.addEventListener("submit", event => {
   if (!optionRestriction(room.file.options[index]) && sign(room, index)) showCompletion(previousPrice);
 });
 get("next-department").addEventListener("click", () => {
-  if (run.caseIndex < chapters.length - 1 && room.outcome) startChapter(run.caseIndex + 1);
+  if (chapterIndex < chapters.length - 1 && room.outcome) startChapter(chapterIndex + 1);
 });
 get("restart").addEventListener("click", () => location.reload());
 

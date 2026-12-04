@@ -2,6 +2,8 @@ import { assets, coverageCount, matchesCoverage } from "./maintenance.mjs?v=2";
 import { inventoryLots, matchesSaleLots, offeredModels } from "./inventory.mjs";
 
 export const facilities = {
+  key: "facilities",
+  caseId: "maintenance",
   staff: "Marlene",
   documents: ["renewal", "log"],
   decisionTitle: "Apex Contract Approval",
@@ -31,6 +33,8 @@ export const facilities = {
 };
 
 export const purchasing = {
+  key: "purchasing",
+  caseId: "inventory",
   staff: "Ken",
   mainframe: true,
   media: {
@@ -80,6 +84,8 @@ export const purchasing = {
 };
 
 export const serviceDesk = {
+  key: "service-desk",
+  caseId: "dispatch",
   staff: "Sandra",
   mainframe: true,
   media: {
@@ -106,5 +112,44 @@ export const serviceDesk = {
     opening: "Raleigh wants to finish an install. Omaha has a machine down. We have one tech left. Check Omaha’s vendor coverage before you page anyone.",
     question: "What can the evening shift authorize?",
     reply: "We can page a technician, but we can’t sign a work order. Give the evening lead a small budget and we can handle routine callouts.",
+  },
+};
+
+export const personnel = {
+  key: "personnel",
+  caseId: "staffing",
+  staff: "Rita",
+  media: {
+    entrance: "personnel-entry",
+    office: "media/personnel-office.jpg",
+    officeAlt: "Rita sits at her desk beside a CRT, with a magnetic crew schedule on the wall.",
+    idle: "media/personnel-idle.mp4",
+    records: "media/personnel-records.jpg",
+    recordsAlt: "A payroll sheet, a call-volume printout, and a yellow notepad lie on Rita’s desk.",
+  },
+  notesPrompt: "Payroll limit, call peaks, shipping handoff…",
+  documents: ["payroll", "call-volume"],
+  decisionTitle: "Apex Personnel · Relief Shift",
+  decisionName: "Relief shift approval",
+  decisionLegend: "Shift policy",
+  selectiveFlag: "shift-trial",
+  schedule: {
+    restriction: "Verify a two-hour overlap on the shift board.",
+    verified: "Two-hour handoff verified.",
+  },
+  entryHint: "Enter Personnel to review the evening relief shift.",
+  officeHint: "Talk to Rita about the evening handoff.",
+  recordsHint: "Compare both records, then return to the office to use the shift board.",
+  puzzleHint: "Use the magnetic shift board to find a two-hour overlap that keeps the handoff staffed.",
+  signHint: "Choose a shift policy at the terminal and sign it.",
+  conversation: {
+    still: "media/rita-waiting.jpg",
+    idle: "media/rita-conversation-idle.mp4?v=2",
+    alt: "Rita looks across the Personnel desk.",
+    introductionMedia: { base: "media/rita-opening", label: "Rita explains the evening relief shift" },
+    replyMedia: { base: "media/rita-followup", version: 2, label: "Rita explains how to schedule the relief crews" },
+    opening: "Finance wants the relief shift off the books. But that crew takes the phones and closes the shipping log. I can shorten the overlap if we keep both handoffs covered.",
+    question: "Which hours do we need to keep?",
+    reply: "Payroll gives you two hours per crew. Check the call-volume printout for the phone rush and the note about when Shipping has to finish the log. Then move both strips on the board.",
   },
 };
