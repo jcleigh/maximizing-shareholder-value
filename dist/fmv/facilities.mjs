@@ -1,15 +1,17 @@
-import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=3";
+import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=5";
 import { assets, callLog } from "./maintenance.mjs?v=2";
-import { facilities, purchasing, serviceDesk, personnel } from "./departments.mjs?v=19";
+import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=27";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
-import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=15";
-import { createDispatchDetour } from "./dispatch-outage.mjs?v=19";
+import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=17";
+import { createDispatchDetour } from "./dispatch-outage.mjs?v=20";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
 import { createShiftBoard } from "./shift-board.mjs";
+import { cartons, createReleaseChecklist } from "./release-checklist.mjs?v=1";
+import { createSceneAmbience } from "./scene-ambience.mjs";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
-const chapters = [facilities, purchasing, serviceDesk, personnel];
+const chapters = [facilities, purchasing, serviceDesk, personnel, operations];
 const cases = modules.flatMap(module => module.cases);
 const requestedDepartment = route.get("department");
 const startsInIt = requestedDepartment === "it";
@@ -56,6 +58,7 @@ const views = {
   conversation: [get("conversation-view"), get("conversation-actions")],
   terminal: [get("terminal-view"), get("terminal-actions")],
   "shift-board": [get("shift-board-view"), get("shift-board-actions")],
+  "release-checklist": [get("release-checklist-view"), get("release-checklist-actions")],
   "dispatch-failure": [get("dispatch-failure-view")],
   "outage-conversation": [get("outage-conversation-view"), get("outage-actions")],
   "it-entrance": [get("it-entrance-view"), get("it-entrance-actions")],
@@ -67,11 +70,20 @@ const paperDialogs = [...document.querySelectorAll(".paper-dialog")];
 const paperHotspots = document.querySelectorAll("[data-source]");
 let currentView = "entrance";
 let terminalReturnView = "office";
-let shiftBoardReturnView = "office";
+let stationReturnView = "office";
 let puzzleSolved = false;
 let routingChange = 0;
 let postItOpen = false;
 let controlsTimeout;
+const opening = get("opening");
+const dockAmbience = createSceneAmbience({
+  url: "media/operations-dock-hum.wav",
+  canPlay() {
+    if (chapter !== operations || opening.muted) return false;
+    if (currentView === "conversation") return opening.ended && !opening.hidden;
+    return ["office", "records", "terminal", "release-checklist"].includes(currentView);
+  },
+});
 const detour = createDispatchDetour({
   showView, showPaper,
   returnToServiceDesk() {
@@ -90,6 +102,22 @@ const shiftBoard = createShiftBoard({
     updateCaseStatus();
   },
 });
+const releaseChecklist = createReleaseChecklist({
+  form: get("release-checklist-form"),
+  getRequirements() {
+    if (!room.reviewed.has(0)) return "Talk to Luis about the sample batch before verifying it.";
+    if (!room.reviewed.has(1) || !room.reviewed.has(2)) return "Read the shipping manifest and inspect the carton labels before verifying the batch.";
+    return "";
+  },
+  onVerified() {
+    puzzleSolved = true;
+    updateCaseStatus();
+  },
+});
+
+function chapterPuzzle() {
+  return chapter.picker ?? chapter.schedule ?? chapter.release;
+}
 
 function nextStep() {
   const consulted = room.reviewed.has(0);
@@ -111,9 +139,12 @@ function nextStep() {
     if (!dispatchRecordsRead()) return "Read the backup quote and client service agreement before routing the technician.";
     return room.routing ? chapter.signHint : "Use the computer to send the available technician to one branch.";
   }
-  const puzzle = chapter.picker ?? chapter.schedule;
+  const puzzle = chapterPuzzle();
   if (currentView === "shift-board") {
     return puzzleSolved ? chapter.signHint : "Use the payroll and call-volume records to place both crews.";
+  }
+  if (currentView === "release-checklist") {
+    return puzzleSolved ? chapter.signHint : "Compare the serials and check the handoff before stamping each carton.";
   }
   if (currentView === "terminal") {
     if (!coveragePicker.hidden) return chapter.picker.instruction;
@@ -159,7 +190,7 @@ function updatePostIt() {
   const openPaper = paperDialogs.find(dialog => dialog.open);
   const host = openPaper ? openPaper.querySelector(".paper-spread") : workspace;
   if (postIt.parentElement !== host) host.append(postIt);
-  const supportsNotes = ["records", "terminal", "shift-board", "it-office", "it-panel"].includes(currentView);
+  const supportsNotes = ["records", "terminal", "shift-board", "release-checklist", "it-office", "it-panel"].includes(currentView);
   postIt.hidden = !postItOpen || (!openPaper && !supportsNotes);
   for (const button of postItButtons) button.setAttribute("aria-expanded", String(!postIt.hidden));
 }
@@ -185,6 +216,7 @@ function showView(view, focusId) {
   updateOfficeIdle();
   updatePostIt();
   detour.updateAmbience();
+  dockAmbience.update();
   showPlaybackControls();
   if (menuPanel.hidden) get(focusId).focus({ preventScroll: true });
 }
@@ -231,19 +263,19 @@ function openTerminal() {
   showView("terminal", "terminal-heading");
 }
 
-function openShiftBoard() {
-  shiftBoardReturnView = currentView;
-  get("shift-board-return-label").textContent = currentView === "terminal" ? "Back to terminal" : "Back to office";
-  showView("shift-board", "shift-board-title");
+function openStation(station) {
+  stationReturnView = currentView;
+  get(station + "-return-label").textContent = currentView === "terminal" ? "Back to terminal" : "Back to office";
+  showView(station, station + "-title");
 }
 
-function closeShiftBoard() {
-  if (shiftBoardReturnView === "terminal") {
+function closeStation(station) {
+  if (stationReturnView === "terminal") {
     if (!puzzleSolved) get("targeted-decision").checked = false;
     updateDecision();
     showView("terminal", "targeted-decision");
   } else {
-    showView("office", "open-shift-board");
+    showView("office", "open-" + station);
   }
 }
 
@@ -354,7 +386,7 @@ function populateDecision() {
 function optionRestriction(option) {
   const missing = missingEvidence(room, option);
   if (missing.length) return "Required: " + missing.join(", ");
-  if (option.flag === chapter.selectiveFlag && !puzzleSolved) return (chapter.picker ?? chapter.schedule).restriction;
+  if (option.flag === chapter.selectiveFlag && !puzzleSolved) return chapterPuzzle().restriction;
   return "";
 }
 
@@ -367,7 +399,7 @@ function updateDecision() {
     const targeted = option.flag === chapter.selectiveFlag;
     const restriction = optionRestriction(option);
     radio.disabled = requirements.length > 0 || (!targeted && Boolean(restriction));
-    get(radio.getAttribute("aria-describedby")).textContent = targeted && puzzleSolved ? (chapter.picker ?? chapter.schedule).verified : restriction;
+    get(radio.getAttribute("aria-describedby")).textContent = targeted && puzzleSolved ? chapterPuzzle().verified : restriction;
   }
   const selected = decisionForm.querySelector("input:checked:not(:disabled)");
   signButton.disabled = !selected || Boolean(optionRestriction(room.file.options[Number(selected.value)]));
@@ -397,6 +429,7 @@ function reportEvents() {
 
 function showCompletion(previousPrice) {
   currentView = "complete";
+  dockAmbience.stop();
   setMenuOpen(false);
   updateCaseStatus();
   updateOfficeIdle();
@@ -471,7 +504,9 @@ function startChapter(index) {
   scene.classList.toggle("purchasing", chapter === purchasing);
   scene.classList.toggle("service-desk", chapter === serviceDesk);
   scene.classList.toggle("personnel", chapter === personnel);
+  scene.classList.toggle("operations", chapter === operations);
   get("open-shift-board").hidden = !chapter.schedule;
+  get("open-release-checklist").hidden = !chapter.release;
   officeIdle.classList.remove("is-playing");
   officeIdle.src = media.idle;
   const entryVersion = media.entryVersion ? "?v=" + media.entryVersion : "";
@@ -501,6 +536,14 @@ function startChapter(index) {
   } else if (chapter === personnel) {
     shiftBoard.reset();
     get("shift-dispatch-note").hidden = !run.flags.has("desk-cut");
+  } else if (chapter === operations) {
+    const lateHandoff = run.flags.has("shift-cut");
+    releaseChecklist.reset({ missingHandoff: lateHandoff });
+    get("dock-handoff-note").hidden = !lateHandoff;
+    get("dock-manifest-rows").replaceChildren();
+    populateTable("dock-manifest-rows", cartons.map(carton => [
+      carton.id, carton.branch, carton.manifest, lateHandoff && carton.reliefHandoff ? "Unsigned" : "Signed",
+    ]));
   }
   if (firstChapter === 0) get("restart").textContent = "Restart orientation";
   else if (firstChapter === index) get("restart").textContent = "Restart " + department;
@@ -518,6 +561,20 @@ populateTable("vendor-schedule", assets);
 populateTable("call-log", callLog);
 populateTable("fax-models", offeredModels);
 populateTable("inventory-lots", inventoryLots);
+for (const carton of cartons) {
+  const item = document.createElement("li");
+  const tag = document.createElement("strong");
+  tag.textContent = "Carton " + carton.id;
+  const label = document.createElement("span");
+  label.textContent = carton.label || "Serial missing";
+  item.append(tag, label);
+  if (carton.note) {
+    const note = document.createElement("small");
+    note.textContent = carton.note;
+    item.append(note);
+  }
+  get("dock-label-list").append(item);
+}
 for (const [index, option] of triage.options.entries()) {
   const label = document.createElement("label");
   label.className = "decision-option";
@@ -552,6 +609,11 @@ orientationTranscript.addEventListener("toggle", () => {
 });
 get("skip-orientation").addEventListener("click", finishOrientation);
 workspace.addEventListener("pointermove", showPlaybackControls);
+workspace.addEventListener("click", dockAmbience.update);
+for (const event of ["ended", "play", "seeking", "volumechange"]) {
+  opening.addEventListener(event, dockAmbience.update);
+}
+followup.addEventListener("play", dockAmbience.update);
 menuToggle.addEventListener("click", () => setMenuOpen(menuPanel.hidden));
 document.addEventListener("click", event => {
   if (!menuPanel.hidden && !event.composedPath().includes(playerMenu)) setMenuOpen(false);
@@ -624,8 +686,10 @@ for (const button of postItButtons) {
   });
 }
 for (const dialog of paperDialogs) dialog.addEventListener("close", updatePostIt);
-get("open-shift-board").addEventListener("click", openShiftBoard);
-get("leave-shift-board").addEventListener("click", closeShiftBoard);
+for (const station of ["shift-board", "release-checklist"]) {
+  get("open-" + station).addEventListener("click", () => openStation(station));
+  get("leave-" + station).addEventListener("click", () => closeStation(station));
+}
 get("cancel-coverage").addEventListener("click", closeCoveragePicker);
 coveragePicker.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
@@ -658,7 +722,8 @@ coverageForm.addEventListener("submit", event => {
 decisionForm.addEventListener("change", event => {
   updateDecision();
   if (event.target.id === "targeted-decision" && !puzzleSolved) {
-    if (chapter.schedule) openShiftBoard();
+    if (chapter.schedule) openStation("shift-board");
+    else if (chapter.release) openStation("release-checklist");
     else openCoveragePicker();
   } else updateCaseStatus();
 });

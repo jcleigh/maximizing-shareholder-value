@@ -79,12 +79,12 @@ export const modules = [
       {
         id: "checks", department: "Operations", title: "The Release Checklist",
         brief: "The shipping dock counts orders only after quality staff verify their serial numbers and paperwork. The date stamp determines when Sales can call them shipped.",
-        staff: "Devon · Quality",
+        staff: "Luis · Quality",
         arrivals: [{ if: "shift-cut", cents: -98, reason: "Overtime to clear order backlog", text: "The crew didn’t finish the shipping log. The supervisor called two people in after their shifts and booked overtime." }],
         sources: [
-          { name: "Devon", label: "Talk to Devon", text: "Most of these boxes are fine. I check them because we’ve shipped one customer’s service records to another before. If someone insists on sampling, keep checks on the batches that have handwritten labels." },
-          { name: "Dock tally", label: "Review dock tally", text: "There are 184 packages waiting. Routine repeat orders account for most of the volume. Twenty-three packages have new labels or customer changes that require a manual cross-check." },
-          { name: "Returns register", label: "Read returns register", text: "Last month, repeat orders generated two returns. Packages with manual edits generated eleven. Return freight and rework both hit the following week’s cost report." }
+          { name: "Luis", label: "Talk to Luis", text: "Most of these boxes are fine. I check them because we’ve shipped one customer’s service records to another before. If someone insists on sampling, keep checks on the batches that have handwritten labels." },
+          { name: "Shipping manifest", label: "Read shipping manifest", text: "There are 184 packages waiting. Routine repeat orders account for most of the volume. Twenty-three packages have new labels or customer changes that require a manual cross-check." },
+          { name: "Carton labels", label: "Inspect carton labels", text: "Last month, repeat orders generated two returns. Packages with manual edits generated eleven. Return freight and rework both hit the following week’s cost report." }
         ],
         options: [
           { name: "Release everything on the dock", cents: 198, result: "The dock files a complete dispatch sheet. Quality starts a private list of the packages still waiting for a check. On the public list, they look terrific.", flag: "checks-cut" },

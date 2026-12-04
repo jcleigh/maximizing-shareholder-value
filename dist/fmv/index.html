@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Investigate Apex’s departments in a 1997 first-person executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=40">
-  <script type="module" src="facilities.mjs?v=64"></script>
+  <link rel="stylesheet" href="scene.css?v=42">
+  <script type="module" src="facilities.mjs?v=74"></script>
 </head>
 <body>
   <main class="deck">
@@ -45,6 +45,7 @@
                 <button type="button" class="hotspot records" id="look-at-records"><span>Inspect records</span></button>
                 <button type="button" class="hotspot terminal" id="terminal" data-terminal><span>Open decision terminal</span></button>
                 <button type="button" class="hotspot schedule-hotspot" id="open-shift-board" hidden><span>Inspect shift board</span></button>
+                <button type="button" class="hotspot release-hotspot" id="open-release-checklist" hidden><span>Use release stamps</span></button>
               </div>
               <div id="records-view" class="view" hidden>
                 <img id="records-image" src="media/facilities-records.jpg" alt="A burgundy call log, renewal forms, and a notepad with a pen on the desk.">
@@ -91,6 +92,17 @@
                   </fieldset>
                   <p class="shift-feedback" role="status"></p>
                   <button type="submit" disabled>Check schedule</button>
+                </form>
+              </section>
+              <section id="release-checklist-view" class="view release-checklist-view" aria-labelledby="release-checklist-title" hidden>
+                <form id="release-checklist-form" class="shift-board release-checklist">
+                  <h2 id="release-checklist-title" tabindex="-1">Outbound release checklist</h2>
+                  <p>Stamp each carton, then verify the batch.</p>
+                  <fieldset>
+                    <legend>Sample cartons</legend>
+                  </fieldset>
+                  <p class="shift-feedback" role="status"></p>
+                  <button type="submit" disabled>Verify stamps</button>
                 </form>
               </section>
               <section id="outage-conversation-view" class="view" aria-label="Sandra reports the outage" hidden>
@@ -238,6 +250,10 @@
           </div>
           <div id="shift-board-actions" class="scene-actions" hidden>
             <button id="leave-shift-board" class="scene-back" type="button"><span aria-hidden="true">←</span> <span id="shift-board-return-label">Back to office</span></button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
+          <div id="release-checklist-actions" class="scene-actions" hidden>
+            <button id="leave-release-checklist" class="scene-back" type="button"><span aria-hidden="true">←</span> <span id="release-checklist-return-label">Back to office</span></button>
             <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
           </div>
           <div id="outage-actions" class="conversation-extras" hidden>
@@ -507,6 +523,39 @@
               </tbody>
             </table>
             <p class="margin-note">Shipping starts matching orders to the log at 4 p.m. The dispatch pickup is at 6 p.m. Leave both hours for reconciliation and handoff.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="dock-manifest-dialog" class="paper-dialog renewal-dialog" aria-labelledby="dock-manifest-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Shipping manifest">
+          <article class="document renewal-form dock-manifest">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Shipping copy</p><h2 id="dock-manifest-title" tabindex="-1">Outbound manifest</h2></header>
+            <table>
+              <caption>Friday sample batch</caption>
+              <thead><tr><th scope="col">Carton</th><th scope="col">Branch</th><th scope="col">Serial</th><th scope="col">Handoff</th></tr></thead>
+              <tbody id="dock-manifest-rows"></tbody>
+            </table>
+            <p id="dock-handoff-note" class="margin-note" hidden>The relief shift was cut. The Raleigh carton’s handoff line is still unsigned.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="dock-labels-dialog" class="paper-dialog renewal-dialog" aria-labelledby="dock-labels-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Carton labels">
+          <article class="document renewal-form dock-labels">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Outbound bay</p><h2 id="dock-labels-title" tabindex="-1">Carton labels</h2></header>
+            <ul id="dock-label-list"></ul>
           </article>
         </div>
       </div>

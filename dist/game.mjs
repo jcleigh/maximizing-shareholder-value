@@ -1,4 +1,4 @@
-import { modules } from "./cases.mjs?v=2";
+import { modules } from "./cases.mjs?v=4";
 import { extras } from "./extras.mjs";
 import { exposures, triage } from "./exposure.mjs";
 import { makeTermination, REASON_LIMIT } from "./personnel.mjs";

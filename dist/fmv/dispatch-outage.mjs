@@ -1,6 +1,7 @@
 import { createIdleLoop } from "./idle-loop.mjs";
 import { bindSingleClipTransport } from "./tape-transport.mjs";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
+import { createSceneAmbience } from "./scene-ambience.mjs";
 
 const get = id => document.getElementById(id);
 
@@ -43,54 +44,13 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   const openPanelButton = get("it-open-panel");
   const evidence = new Set();
   let phase = "armed";
-  let ambienceContext;
-  let ambienceBuffer;
-  let ambienceSource;
-
-  function canPlayAmbience() {
-    const readingTranscript = !paulView.hidden && paulTranscript.open && paulVideo.paused;
-    return !paulVideo.muted && (!officeView.hidden || !panelView.hidden || readingTranscript);
-  }
-
-  function stopAmbience() {
-    if (!ambienceSource) return;
-    ambienceSource.stop();
-    ambienceSource.disconnect();
-    ambienceSource = undefined;
-  }
-
-  async function loadAmbience() {
-    const response = await fetch("media/it-mainframe-hum.wav");
-    if (!response.ok) throw new Error("IT ambience could not load");
-    return ambienceContext.decodeAudioData(await response.arrayBuffer());
-  }
-
-  async function updateAmbience() {
-    if (!canPlayAmbience()) {
-      stopAmbience();
-      return;
-    }
-    if (ambienceSource) return;
-    try {
-      ambienceContext ??= new AudioContext();
-      // Resume during the interaction, before waiting for the audio file.
-      const resumed = ambienceContext.resume();
-      ambienceBuffer ??= loadAmbience().catch(error => {
-        ambienceBuffer = undefined;
-        throw error;
-      });
-      const [buffer] = await Promise.all([ambienceBuffer, resumed]);
-      if (!canPlayAmbience() || ambienceSource) return;
-      const source = ambienceContext.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      source.connect(ambienceContext.destination);
-      source.start();
-      ambienceSource = source;
-    } catch {
-      // Keep the scene usable if the browser blocks or cannot decode ambience.
-    }
-  }
+  const { update: updateAmbience, stop: stopAmbience } = createSceneAmbience({
+    url: "media/it-mainframe-hum.wav",
+    canPlay() {
+      const readingTranscript = !paulView.hidden && paulTranscript.open && paulVideo.paused;
+      return !paulVideo.muted && (!officeView.hidden || !panelView.hidden || readingTranscript);
+    },
+  });
 
   // If autoplay is blocked after the entrance, retry on the next interaction.
   get("scene-workspace").addEventListener("click", updateAmbience);

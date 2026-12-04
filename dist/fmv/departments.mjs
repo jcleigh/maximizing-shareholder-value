@@ -153,3 +153,43 @@ export const personnel = {
     reply: "Payroll gives you two hours per crew. Check the call-volume printout for the phone rush and the note about when Shipping has to finish the log. Then move both strips on the board.",
   },
 };
+
+export const operations = {
+  key: "operations",
+  caseId: "checks",
+  mainframe: true,
+  media: {
+    entrance: "operations-entry",
+    entryVersion: 2,
+    office: "media/operations-office.jpg?v=2",
+    officeAlt: "Luis checks a slip at a small desk by the loading dock windows, beside a beige CRT and rubber stamps.",
+    idle: "media/operations-idle.mp4?v=2",
+    records: "media/operations-records.jpg",
+    recordsAlt: "A pink carbon-copy manifest and carton label slips sit beside a yellow notepad.",
+  },
+  notesPrompt: "Carton, manifest serial, label serial…",
+  documents: ["dock-manifest", "dock-labels"],
+  decisionTitle: "Apex Mainframe · Outbound Shipping",
+  decisionName: "Outbound release policy",
+  decisionLegend: "Quality checks",
+  selectiveFlag: "checks-trial",
+  release: {
+    restriction: "Verify the sample cartons at the stamping station.",
+    verified: "Release checklist verified.",
+  },
+  entryHint: "Enter Operations to check the outgoing cartons before Sales closes its tally.",
+  officeHint: "Talk to Luis at the loading dock.",
+  recordsHint: "Compare the manifest and carton labels, then return to the desk to stamp the sample.",
+  puzzleHint: "File a policy at the terminal, or use the stamps to qualify for a spot-check trial.",
+  signHint: "Choose a release policy and sign at the terminal.",
+  conversation: {
+    still: "media/luis-waiting.jpg",
+    idle: "media/luis-conversation-idle.mp4?v=5",
+    alt: "Luis looks across the loading dock desk.",
+    introductionMedia: { base: "media/luis-opening", label: "Luis explains the outbound shipping checks" },
+    replyMedia: { base: "media/luis-followup", label: "Luis explains when to release or hold a carton" },
+    opening: "Sales wants every box on that truck. Last time we waved them through, a customer got somebody else’s service records. I can sample repeat orders, but the handwritten labels still need a full check.",
+    question: "Which cartons can I release?",
+    reply: "Match the serial on each carton to the pink manifest. If it’s different or anything is missing, stamp Hold. A match with a signed handoff gets released.",
+  },
+};

@@ -1,6 +1,6 @@
 # Maximizing Shareholder Value
 
-A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The opening chapters now reach Personnel after Facilities, Purchasing, Service Desk, and the basement IT detour.
+A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The opening chapters now reach Operations after Facilities, Purchasing, Service Desk, the basement IT detour, and Personnel.
 
 ## Play locally
 
