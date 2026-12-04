@@ -10,7 +10,7 @@ Run this from the repository root with Python 3.
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The main menu also has testing links for all three departments.
+Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The **Room testing** links open Facilities, Purchasing, Service Desk, or the basement IT detour directly.
 
 Click people and objects in each office to talk, inspect records, or open the decision terminal. Use **My notes** to keep track of clues while you work.
 
@@ -42,6 +42,13 @@ Run the tests with Node.js using its built-in test runner. There are no packages
 ```sh
 node --test
 ```
+
+### FMV room standards
+
+- Use Facilities and Marlene’s screens as the reference for buttons in every room. Match the placement, styling, and behavior of equivalent controls, especially Back to office, Playback, Transcript, and the VCR controls. Keep terminal styling appropriate to the room.
+- Every character needs a subtle breathing and blinking idle at their office and in any shot that waits between videos. Stop the idle when dialogue starts or the character leaves, and honor reduced-motion preferences.
+- Build between-video idles from a neutral frame in the actual dialogue clip, preferably near the cut. Use a blink from the same footage when available to keep the face, framing, and wardrobe consistent.
+- Paul Keller stays deadpan and never smiles or smirks in stills or video. His performance can be dry and matter-of-fact. Use **Talk to Paul** for his hotspot.
 
 ## Distribute
 

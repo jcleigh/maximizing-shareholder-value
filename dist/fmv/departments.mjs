@@ -69,6 +69,7 @@ export const purchasing = {
   signHint: "Choose a stock sale option and sign your decision.",
   conversation: {
     still: "media/ken.jpg",
+    idle: "media/ken-conversation-idle.mp4?v=2",
     alt: "Ken Wallace sits opposite you at the Purchasing desk.",
     introductionMedia: { base: "media/ken-opening", version: 2, label: "Ken introduces the Purchasing stock sale" },
     replyMedia: { base: "media/ken-followup", label: "Ken explains which spare parts to sell" },
@@ -85,7 +86,7 @@ export const serviceDesk = {
     entrance: "service-desk-entry",
     office: "media/service-desk-office.jpg",
     officeAlt: "Sandra reads a dispatch slip at her desk, beside a multiline telephone and a CRT terminal.",
-    idle: "media/service-desk-idle.mp4",
+    idle: "media/service-desk-idle.mp4?v=2",
     records: "media/service-desk-records.jpg",
     recordsAlt: "A client service agreement and a contractor fax sit beside a yellow notepad.",
   },
@@ -98,6 +99,7 @@ export const serviceDesk = {
   signHint: "The technician has been paged. Set the evening callout policy and sign it.",
   conversation: {
     still: "media/sandra.jpg?v=2",
+    idle: "media/sandra-conversation-idle.mp4?v=2",
     alt: "Sandra Bell looks up from the dispatch slip at her desk, beside the phone and CRT terminal.",
     introductionMedia: { base: "media/sandra-opening", version: 2, label: "Sandra introduces the two service calls" },
     replyMedia: { base: "media/sandra-followup", version: 2, label: "Sandra explains what the evening shift can authorize" },

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Investigate Apex’s Facilities, Purchasing, and Service Desk departments in a 1997 executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=35">
-  <script type="module" src="facilities.mjs?v=38"></script>
+  <link rel="stylesheet" href="scene.css?v=39">
+  <script type="module" src="facilities.mjs?v=55"></script>
 </head>
 <body>
   <main class="deck">
@@ -40,7 +40,7 @@
               </div>
               <div id="office-view" class="view" role="group" aria-label="Office" tabindex="-1" hidden>
                 <img id="office-image" src="media/facilities-office.jpg" alt="Marlene sits at her desk beside a CRT terminal and a tray of paperwork.">
-                <video id="office-idle" class="office-idle" src="media/facilities-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <video id="office-idle" class="scene-idle" src="media/facilities-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <button type="button" class="hotspot marlene" id="talk"><span>Talk to Marlene</span></button>
                 <button type="button" class="hotspot records" id="look-at-records"><span>Inspect records</span></button>
                 <button type="button" class="hotspot terminal" id="terminal" data-terminal><span>Open decision terminal</span></button>
@@ -59,8 +59,71 @@
                 <video id="followup" aria-label="Marlene explains which machines to cover" playsinline preload="none" poster="media/followup.jpg" src="media/followup.mp4" hidden>
                   <track kind="captions" srclang="en" label="English" src="media/followup.vtt">
                 </video>
+                <video id="conversation-idle" class="scene-idle" src="media/marlene-conversation-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <div id="tape-caption" class="tape-caption" lang="en" hidden><span></span></div>
               </div>
+              <section id="dispatch-failure-view" class="view dispatch-failure" aria-label="Dispatch terminal" hidden>
+                <div class="dispatch-failure-screen">
+                  <p id="dispatch-error" role="alert" tabindex="-1">HOST LINK DOWN<br>DISPATCH TERMINAL OFFLINE</p>
+                </div>
+              </section>
+              <section id="outage-conversation-view" class="view" aria-label="Sandra reports the outage" hidden>
+                <img id="outage-still" alt="" data-src="media/sandra-followup.jpg?v=2">
+                <video id="outage-video" data-src="media/sandra-outage.mp4" data-restoration-src="media/sandra-restoration.mp4" aria-label="Sandra reports the recurring terminal failure" playsinline preload="none" hidden>
+                  <track kind="captions" srclang="en" label="English" data-src="media/sandra-outage.vtt" data-restoration-src="media/sandra-restoration.vtt">
+                </video>
+                <video id="outage-idle" class="scene-idle" data-src="media/sandra-outage-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div id="outage-cc-text" class="tape-caption" lang="en" hidden><span></span></div>
+              </section>
+              <div id="it-entrance-view" class="view" hidden>
+                <video id="it-entrance" aria-label="Walking down the basement corridor to IT" playsinline muted preload="none"></video>
+              </div>
+              <div id="it-office-view" class="view" role="group" aria-label="Basement IT office" tabindex="-1" hidden>
+                <img id="it-office-image" data-src="media/it-office.jpg?v=2" alt="Paul Keller sits beside an incident log and a wiring diagram. Rows of mainframe cabinets fill the basement behind him.">
+                <img id="it-office-empty" data-src="media/it-office-empty.jpg" alt="Paul’s chair is empty. The incident log and wiring diagram are still on the desk." hidden>
+                <video id="it-office-idle" class="scene-idle" data-src="media/paul-office-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div class="mainframe-lamps" aria-hidden="true"></div>
+                <button type="button" class="hotspot it-talk" id="it-talk"><span>Talk to Paul</span></button>
+                <button type="button" class="hotspot it-log" id="it-log"><span>Read incident log</span></button>
+                <button type="button" class="hotspot it-map" id="it-map"><span>Read port chart</span></button>
+                <button type="button" class="hotspot it-rack" id="it-rack"><span>Inspect patch panel</span></button>
+              </div>
+              <section id="it-conversation-view" class="view" aria-label="Talk to Paul Keller in basement IT" hidden>
+                <img id="it-conversation-image" data-src="media/paul-briefing.jpg" alt="">
+                <video id="paul-video" data-src="media/paul-briefing.mp4" aria-label="Paul explains the dispatch link fault" playsinline preload="none" hidden>
+                  <track kind="captions" srclang="en" label="English" data-src="media/paul-briefing.vtt">
+                </video>
+                <video id="paul-idle" class="scene-idle" data-src="media/paul-conversation-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div id="paul-caption" class="tape-caption" lang="en" hidden><span></span></div>
+              </section>
+              <section id="it-panel-view" class="view terminal-view mainframe" aria-labelledby="it-panel-title" hidden>
+                <div class="terminal-window">
+                  <header class="terminal-titlebar"><h2 id="it-panel-title" tabindex="-1">Apex Data Center · Link diagnostic</h2></header>
+                  <form id="it-form" class="terminal-form">
+                    <div class="terminal-content" tabindex="0" aria-label="Patch panel">
+                      <h3>Basement rack 02</h3>
+                      <p id="it-requirements">Talk to Paul Keller and compare the incident log with the port chart.</p>
+                      <p id="it-instruction" hidden>Find Sandra’s circuit ID in the incident log. Use the port chart to match it to a port, then test that port.</p>
+                      <fieldset id="it-ports" disabled>
+                        <legend>Reseat and test a port</legend>
+                        <div class="it-ports">
+                          <label><input type="radio" name="port" value="A1" required> A1</label>
+                          <label><input type="radio" name="port" value="A2"> A2</label>
+                          <label><input type="radio" name="port" value="A3"> A3</label>
+                          <label><input type="radio" name="port" value="B1"> B1</label>
+                          <label><input type="radio" name="port" value="B2"> B2</label>
+                          <label><input type="radio" name="port" value="B3"> B3</label>
+                        </div>
+                      </fieldset>
+                      <p id="it-feedback" role="status"></p>
+                    </div>
+                    <div class="terminal-buttons">
+                      <button id="it-test" type="submit" disabled>Test link</button>
+                      <button id="it-return" type="button" hidden>Go to Service Desk</button>
+                    </div>
+                  </form>
+                </div>
+              </section>
               <section id="terminal-view" class="view terminal-view" aria-labelledby="terminal-heading" hidden>
                 <div class="terminal-window">
                   <header class="terminal-titlebar">
@@ -74,6 +137,7 @@
                         <article><h4>Raleigh · Installation</h4><p>One appointment remains today. If it slips, the branch must rebook.</p></article>
                       </div>
                       <p id="routing-requirements"></p>
+                      <p id="dispatch-restored" hidden>Connection restored. Choose a route and send the page.</p>
                       <fieldset id="routing-options"><legend>Page the contractor</legend></fieldset>
                     </div>
                     <div class="terminal-buttons"><button id="page-technician" type="submit" disabled>Send page</button></div>
@@ -132,8 +196,8 @@
             <button id="orientation-cc" type="button" aria-pressed="false" aria-label="Orientation captions">CC</button>
             <button id="skip-orientation" type="button" aria-label="Skip orientation">Skip</button>
           </div>
-          <div id="entrance-actions" class="scene-actions">
-            <button id="enter" type="button">Enter Facilities</button>
+          <div id="entrance-actions" class="scene-actions entrance-actions">
+            <button id="enter" class="entrance-primary" type="button">Enter Facilities</button>
             <button id="skip-entrance" type="button" hidden>Skip entrance</button>
           </div>
           <div id="records-actions" class="scene-actions" hidden>
@@ -145,6 +209,67 @@
             <button id="leave-terminal" class="scene-back" type="button"><span aria-hidden="true">←</span> <span id="terminal-return-label">Back to office</span></button>
             <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
           </div>
+          <div id="outage-actions" class="conversation-extras" hidden>
+            <div class="scene-actions dialogue-actions" role="group" aria-label="Conversation actions">
+              <button id="leave-restoration" class="scene-back" type="button" aria-label="Back to office" hidden><span aria-hidden="true">←</span> Back<span class="back-destination"> to office</span></button>
+              <details id="outage-playback" name="outage-tools" hidden>
+                <summary id="outage-playback-toggle">Playback</summary>
+                <div class="osd-panel transport-panel tape-controls" role="group" aria-label="Tape controls">
+                  <div class="tape-buttons">
+                    <button id="outage-play" class="tape-play" type="button">▶ Play</button>
+                    <button id="outage-rewind" type="button"><span aria-hidden="true">◀◀</span> Rewind</button>
+                    <button id="outage-mute" type="button" aria-pressed="false">Mute</button>
+                    <button id="outage-cc" type="button" aria-pressed="false" aria-label="Captions">CC</button>
+                  </div>
+                  <span id="outage-counter" class="tape-counter">00:00 / --:--</span>
+                </div>
+              </details>
+              <details id="outage-transcript" name="outage-tools">
+                <summary>Transcript</summary>
+                <div id="outage-caption" class="osd-panel transport-panel transcript-panel">
+                  <p id="outage-line">There it goes again. I’ve called IT three times, and nobody’s come up. Would you go down to the basement and send me a tech?</p>
+                  <p id="restoration-line" hidden>Paul swapped the lead, and we’re back online. Thank you for going down there. You and Paul saved me a whole afternoon.</p>
+                </div>
+              </details>
+            </div>
+            <button id="go-to-it" class="dialogue-continue" type="button">Go to IT</button>
+          </div>
+          <div id="it-entrance-actions" class="scene-actions entrance-actions" hidden>
+            <button id="skip-it-entrance" class="entrance-primary" type="button">Enter IT</button>
+          </div>
+          <div id="it-office-actions" class="scene-actions" hidden>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+            <button id="it-open-panel" type="button" hidden>Inspect patch panel</button>
+            <button id="it-office-return" type="button" hidden>Go to Service Desk</button>
+          </div>
+          <div id="it-conversation-actions" class="conversation-extras" hidden>
+            <div class="scene-actions dialogue-actions" role="group" aria-label="Conversation actions">
+              <button id="leave-it-conversation" class="scene-back" type="button" aria-label="Back to office"><span aria-hidden="true">←</span> Back<span class="back-destination"> to office</span></button>
+              <details id="paul-playback" name="paul-tools">
+                <summary>Playback</summary>
+                <div class="osd-panel transport-panel tape-controls" role="group" aria-label="Tape controls">
+                  <div class="tape-buttons">
+                    <button id="paul-play" class="tape-play" type="button">▶ Play</button>
+                    <button id="paul-rewind" type="button"><span aria-hidden="true">◀◀</span> Rewind</button>
+                    <button id="paul-mute" type="button" aria-pressed="false">Mute</button>
+                    <button id="paul-cc" type="button" aria-pressed="false" aria-label="Captions">CC</button>
+                  </div>
+                  <span id="paul-counter" class="tape-counter">00:00 / --:--</span>
+                </div>
+              </details>
+              <details id="paul-transcript" name="paul-tools">
+                <summary>Transcript</summary>
+                <div class="osd-panel transport-panel transcript-panel">
+                  <p>Sandra called? The mainframe’s fine. Dispatch drops when somebody nudges that old patch lead.</p>
+                  <p>The log has her circuit ID. Match it to the rack chart and we’ll test that port. I’ll head up with a spare lead once we have a link.</p>
+                </div>
+              </details>
+            </div>
+          </div>
+          <div id="it-panel-actions" class="scene-actions" hidden>
+            <button id="it-back" class="scene-back" type="button"><span aria-hidden="true">←</span> Back to office</button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
           <div id="conversation-actions" class="conversation-extras" hidden>
             <div class="scene-actions dialogue-actions" role="group" aria-label="Conversation actions">
               <button id="leave-conversation" class="scene-back" type="button" aria-label="Back to office"><span aria-hidden="true">←</span> Back<span class="back-destination"> to office</span></button>
@@ -152,7 +277,7 @@
                 <summary>Playback</summary>
                 <div class="osd-panel transport-panel tape-controls" role="group" aria-label="Tape controls">
                   <div class="tape-buttons">
-                    <button id="tape-play" type="button"><span id="tape-symbol" aria-hidden="true">▶</span> <span id="tape-label">Play</span></button>
+                    <button id="tape-play" class="tape-play" type="button"><span id="tape-symbol" aria-hidden="true">▶</span> <span id="tape-label">Play</span></button>
                     <button id="tape-rewind" type="button"><span aria-hidden="true">◀◀</span> Rewind</button>
                     <button id="tape-mute" type="button" aria-pressed="false">Mute</button>
                     <button id="tape-captions" type="button" aria-pressed="false" aria-label="Captions">CC</button>
@@ -163,7 +288,7 @@
               </details>
               <details id="transcript" name="conversation-tools">
                 <summary>Transcript</summary>
-                <div class="osd-panel transport-panel">
+                <div class="osd-panel transport-panel transcript-panel">
                   <p id="opening-copy">The vendor brings in parts overnight. Our tech can fix most jams. Two branches run those machines all night printing service orders. Nobody asked us which machines were critical.</p>
                   <div id="answer" hidden>
                     <p><strong id="followup-question">Which machines would you keep covered?</strong></p>
@@ -172,7 +297,7 @@
                 </div>
               </details>
             </div>
-            <button id="question" type="button" disabled hidden>Which machines would you keep covered?</button>
+            <button id="question" class="dialogue-continue" type="button" disabled hidden>Which machines would you keep covered?</button>
             <p id="status" class="message" role="status" hidden></p>
           </div>
           <section id="completion" class="completion" aria-labelledby="completion-heading" hidden>
@@ -352,6 +477,44 @@
               <h3>Omaha incident notes</h3>
               <ul id="dispatch-notice-list"></ul>
             </section>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="it-log-dialog" class="paper-dialog renewal-dialog" aria-labelledby="it-log-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Incident log">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead"><p>Apex Business Systems · IT operations</p><h2 id="it-log-title" tabindex="-1">Incident log</h2></header>
+            <ul>
+              <li>D-08 · Shipping label printer · Closed.</li>
+              <li>D-12 · Sandra, Service Desk dispatch · Third call this week. Display goes dark mid-session.</li>
+              <li>D-20 · Training room terminal · Closed.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="it-map-dialog" class="paper-dialog renewal-dialog" aria-labelledby="it-map-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Rack 02 port chart">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Basement rack 02</p><h2 id="it-map-title" tabindex="-1">Port chart</h2></header>
+            <table class="it-port-chart">
+              <thead><tr><th scope="col">Rack row</th><th scope="col">Port 1</th><th scope="col">Port 2</th><th scope="col">Port 3</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">A</th><td>D-08</td><td>D-05</td><td>D-14</td></tr>
+                <tr><th scope="row">B</th><td>D-20</td><td>D-17</td><td>D-12</td></tr>
+              </tbody>
+            </table>
           </article>
         </div>
       </div>

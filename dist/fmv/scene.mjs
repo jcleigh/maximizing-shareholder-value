@@ -1,3 +1,6 @@
+import { createIdleLoop } from "./idle-loop.mjs";
+import { tapeTime } from "./tape-transport.mjs";
+
 const opening = document.querySelector("#opening");
 const followup = document.querySelector("#followup");
 const start = document.querySelector("#start");
@@ -19,17 +22,12 @@ const clips = [opening, followup];
 const conversation = document.querySelector("#conversation-view");
 const conversationActions = document.querySelector("#conversation-actions");
 const portrait = document.querySelector("#conversation-still");
+const idleVideo = document.querySelector("#conversation-idle");
+const idleLoop = createIdleLoop(idleVideo);
 let showingWrittenReply = false;
 let activeClip = opening;
 let canAskFollowup = false;
 export let followupAsked = false;
-
-function tapeTime(seconds) {
-  if (!Number.isFinite(seconds)) return "--:--";
-  const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const remainder = String(Math.floor(seconds % 60)).padStart(2, "0");
-  return `${minutes}:${remainder}`;
-}
 
 function updateTransport() {
   const playing = !showingWrittenReply && !activeClip.paused && !activeClip.ended;
@@ -59,6 +57,7 @@ function showMediaError(clip) {
 
 async function resume() {
   const clip = activeClip;
+  idleLoop.setWaiting(false);
   if (clip.error) {
     clip.load();
   }
@@ -108,8 +107,10 @@ function setClipMedia(clip, media) {
   }
 }
 
-export function setConversation({ still, alt, introductionMedia, replyMedia, opening: introduction, question: prompt, reply }) {
+export function setConversation({ still, idle, alt, introductionMedia, replyMedia, opening: introduction, question: prompt, reply }) {
   pauseConversation();
+  if (idle) idleVideo.src = idle;
+  else idleVideo.removeAttribute("src");
   canAskFollowup = false;
   followupAsked = false;
   showingWrittenReply = false;
@@ -130,6 +131,9 @@ export function setConversation({ still, alt, introductionMedia, replyMedia, ope
 }
 
 function finishConsultation() {
+  if (!conversation.hidden && (showingWrittenReply || (activeClip === opening && opening.ended))) {
+    idleLoop.setWaiting(true);
+  }
   canAskFollowup = true;
   updateTransport();
   conversation.dispatchEvent(new Event("consulted"));
@@ -137,6 +141,7 @@ function finishConsultation() {
 
 export function pauseConversation() {
   activeClip.pause();
+  idleLoop.setWaiting(false);
   playback.open = false;
   transcript.open = false;
 }
@@ -178,6 +183,7 @@ tapePlay.addEventListener("click", () => {
 });
 tapeRewind.addEventListener("click", () => {
   activeClip.pause();
+  idleLoop.setWaiting(false);
   activeClip.currentTime = 0;
   updateTransport();
 });

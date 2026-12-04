@@ -1,14 +1,17 @@
 import { advance, createRoom, missingEvidence, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=2";
 import { assets, callLog } from "./maintenance.mjs?v=2";
-import { facilities, purchasing, serviceDesk } from "./departments.mjs?v=10";
+import { facilities, purchasing, serviceDesk } from "./departments.mjs?v=14";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
-import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=11";
+import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=13";
+import { createDispatchDetour } from "./dispatch-outage.mjs?v=14";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
 const chapters = [facilities, purchasing, serviceDesk];
 const chapterKeys = ["facilities", "purchasing", "service-desk"];
-const firstChapter = Math.max(0, chapterKeys.indexOf(route.get("department")));
+const requestedDepartment = route.get("department");
+const startsInIt = requestedDepartment === "it";
+const firstChapter = Math.max(0, chapterKeys.indexOf(startsInIt ? "service-desk" : requestedDepartment));
 const startsWithOrientation = route.get("orientation") === "1" && firstChapter === 0;
 const run = newRun();
 let openingPrice = run.price;
@@ -48,6 +51,12 @@ const views = {
   records: [get("records-view"), get("records-actions")],
   conversation: [get("conversation-view"), get("conversation-actions")],
   terminal: [get("terminal-view"), get("terminal-actions")],
+  "dispatch-failure": [get("dispatch-failure-view")],
+  "outage-conversation": [get("outage-conversation-view"), get("outage-actions")],
+  "it-entrance": [get("it-entrance-view"), get("it-entrance-actions")],
+  "it-office": [get("it-office-view"), get("it-office-actions")],
+  "it-conversation": [get("it-conversation-view"), get("it-conversation-actions")],
+  "it-panel": [get("it-panel-view"), get("it-panel-actions")],
 };
 const paperDialogs = [...document.querySelectorAll(".paper-dialog")];
 const paperHotspots = document.querySelectorAll("[data-source]");
@@ -57,6 +66,12 @@ let coverageSolved = false;
 let routingChange = 0;
 let postItOpen = false;
 let controlsTimeout;
+const detour = createDispatchDetour({
+  showView, showPaper,
+  returnToServiceDesk() {
+    showView("office", "office-view");
+  },
+});
 
 function nextStep() {
   const consulted = room.reviewed.has(0);
@@ -72,6 +87,8 @@ function nextStep() {
       : "Listen to " + chapter.staff + " or read the transcript.";
   }
   if (chapter === serviceDesk) {
+    const detourHint = detour.hint(currentView);
+    if (detourHint) return detourHint;
     if (!consulted) return "Talk to Sandra about the two incoming calls.";
     if (!dispatchRecordsRead()) return "Read the backup quote and client service agreement before routing the technician.";
     return room.routing ? chapter.signHint : "Use the computer to send the available technician to one branch.";
@@ -120,12 +137,13 @@ function updatePostIt() {
   const openPaper = paperDialogs.find(dialog => dialog.open);
   const host = openPaper ? openPaper.querySelector(".paper-spread") : workspace;
   if (postIt.parentElement !== host) host.append(postIt);
-  postIt.hidden = !postItOpen || (!openPaper && currentView !== "records" && currentView !== "terminal");
+  const supportsNotes = ["records", "terminal", "it-office", "it-panel"].includes(currentView);
+  postIt.hidden = !postItOpen || (!openPaper && !supportsNotes);
   for (const button of postItButtons) button.setAttribute("aria-expanded", String(!postIt.hidden));
 }
 
 function showPlaybackControls() {
-  if (currentView !== "conversation") return;
+  if (!views[currentView].some(element => element.classList.contains("conversation-extras"))) return;
   workspace.dataset.controls = "";
   clearTimeout(controlsTimeout);
   controlsTimeout = setTimeout(() => delete workspace.dataset.controls, 1800);
@@ -263,6 +281,7 @@ function updateRouting() {
   if (!pending) return;
   const requirements = routingRequirements();
   get("routing-requirements").textContent = requirements.join(" ");
+  get("dispatch-restored").hidden = !detour.restored;
   get("routing-options").disabled = requirements.length > 0;
   get("page-technician").disabled = requirements.length > 0 || !routingForm.querySelector("input:checked");
 }
@@ -594,11 +613,15 @@ decisionForm.addEventListener("change", event => {
   if (event.target.id === "targeted-decision" && !coverageSolved) openCoveragePicker();
   else updateCaseStatus();
 });
-routingForm.addEventListener("change", updateRouting);
+routingForm.addEventListener("change", () => {
+  if (!routingRequirements().length && routingForm.querySelector("input:checked:not(:disabled)") && detour.interrupt()) return;
+  updateRouting();
+});
 routingForm.addEventListener("submit", event => {
   event.preventDefault();
   const selected = routingForm.querySelector("input:checked:not(:disabled)");
-  if (!selected || routingRequirements().length || !resolveTriage(room, Number(selected.value))) return;
+  if (!selected || routingRequirements().length || detour.interrupt() || !detour.restored) return;
+  if (!resolveTriage(room, Number(selected.value))) return;
   routingChange = run.event.cents;
   updateDecision();
   updateCaseStatus();
@@ -617,8 +640,15 @@ get("next-department").addEventListener("click", () => {
 });
 get("restart").addEventListener("click", () => location.reload());
 
-if (firstChapter) startChapter(firstChapter);
-else {
+if (firstChapter) {
+  startChapter(firstChapter);
+  if (startsInIt) {
+    // The regular detour begins after Sandra and both Service Desk records are reviewed.
+    for (const index of room.file.sources.keys()) review(index);
+    get("restart").textContent = "Restart IT";
+    detour.enterIt();
+  }
+} else {
   loadChapter();
   if (startsWithOrientation) {
     get("restart").textContent = "Restart orientation";
