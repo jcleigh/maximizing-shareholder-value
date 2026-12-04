@@ -3,7 +3,7 @@ import { assets, callLog } from "./maintenance.mjs?v=2";
 import { facilities, purchasing, serviceDesk } from "./departments.mjs?v=14";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
 import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=13";
-import { createDispatchDetour } from "./dispatch-outage.mjs?v=14";
+import { createDispatchDetour } from "./dispatch-outage.mjs?v=16";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
@@ -162,6 +162,7 @@ function showView(view, focusId) {
   updateCaseStatus();
   updateOfficeIdle();
   updatePostIt();
+  detour.updateAmbience();
   showPlaybackControls();
   if (menuPanel.hidden) get(focusId).focus({ preventScroll: true });
 }

@@ -18,6 +18,8 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   const goToIt = get("go-to-it");
   const leaveRestoration = get("leave-restoration");
   const entrance = get("it-entrance");
+  const officeView = get("it-office-view");
+  const panelView = get("it-panel-view");
   const office = get("it-office-image");
   const officeIdleVideo = get("it-office-idle");
   const officeIdleLoop = createIdleLoop(officeIdleVideo);
@@ -42,6 +44,58 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   const openPanelButton = get("it-open-panel");
   const evidence = new Set();
   let phase = "armed";
+  let ambienceContext;
+  let ambienceBuffer;
+  let ambienceSource;
+
+  function canPlayAmbience() {
+    const readingTranscript = !paulView.hidden && paulTranscript.open && paulVideo.paused;
+    return !paulVideo.muted && (!officeView.hidden || !panelView.hidden || readingTranscript);
+  }
+
+  function stopAmbience() {
+    if (!ambienceSource) return;
+    ambienceSource.stop();
+    ambienceSource.disconnect();
+    ambienceSource = undefined;
+  }
+
+  async function loadAmbience() {
+    const response = await fetch("media/it-mainframe-hum.wav");
+    if (!response.ok) throw new Error("IT ambience could not load");
+    return ambienceContext.decodeAudioData(await response.arrayBuffer());
+  }
+
+  async function updateAmbience() {
+    if (!canPlayAmbience()) {
+      stopAmbience();
+      return;
+    }
+    if (ambienceSource) return;
+    try {
+      ambienceContext ??= new AudioContext();
+      // Resume during the interaction, before waiting for the audio file.
+      const resumed = ambienceContext.resume();
+      ambienceBuffer ??= loadAmbience().catch(error => {
+        ambienceBuffer = undefined;
+        throw error;
+      });
+      const [buffer] = await Promise.all([ambienceBuffer, resumed]);
+      if (!canPlayAmbience() || ambienceSource) return;
+      const source = ambienceContext.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(ambienceContext.destination);
+      source.start();
+      ambienceSource = source;
+    } catch {
+      // Keep the scene usable if the browser blocks or cannot decode ambience.
+    }
+  }
+
+  // If autoplay is blocked after the entrance, retry on the next interaction.
+  get("scene-workspace").addEventListener("click", updateAmbience);
+  paulVideo.addEventListener("volumechange", updateAmbience);
 
   function updatePanel() {
     const ready = evidence.size === 3;
@@ -82,6 +136,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   }
 
   function playPaul() {
+    stopAmbience();
     paulIdleLoop.setWaiting(false);
     paulVideo.play().catch(() => {
       if (paulVideo.error) showPaulTranscript();
@@ -104,6 +159,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     if (paulTranscript.open) paulVideo.pause();
     paulIdleLoop.setWaiting(!paulView.hidden && (paulTranscript.open || paulVideo.hidden));
     updatePaulCaptions();
+    updateAmbience();
   });
 
   function playOutage() {
@@ -302,6 +358,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
 
   return {
     enterIt,
+    updateAmbience,
     get restored() { return phase === "restored"; },
     interrupt() {
       if (phase !== "armed") return false;
