@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Investigate Apex’s departments in a 1997 first-person executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=42">
-  <script type="module" src="facilities.mjs?v=74"></script>
+  <link rel="stylesheet" href="scene.css?v=43">
+  <link rel="stylesheet" href="campaign.css">
+  <script type="module" src="facilities.mjs?v=75"></script>
 </head>
 <body>
   <main class="deck">
@@ -25,10 +26,45 @@
                 <button id="fullscreen" type="button" hidden>Full screen</button>
               </div>
               <p id="fullscreen-status" role="status" hidden></p>
+              <p id="campaign-save-status" role="status" hidden>Autosave is unavailable in this window.</p>
             </div>
           </div>
           <div class="monitor">
             <div class="tape-picture">
+              <section id="campaign-view" class="view campaign-view" aria-label="Campaign" hidden>
+                <img id="campaign-image" alt="">
+                <video id="campaign-idle" class="scene-idle" muted loop playsinline preload="none" aria-hidden="true"></video>
+                <div id="campaign-hotspots"></div>
+                <section id="campaign-reader" class="campaign-reader" aria-labelledby="campaign-reader-heading" hidden>
+                  <header>
+                    <h2 id="campaign-reader-heading" tabindex="-1"></h2>
+                    <button id="campaign-close" type="button">Close</button>
+                  </header>
+                  <div id="campaign-reader-content">
+                    <div id="campaign-archive" class="campaign-archive" hidden>
+                      <div class="campaign-archive-frame">
+                        <video id="campaign-film" playsinline preload="none" aria-label="Archived consultation" hidden>
+                          <track kind="captions" srclang="en" label="English">
+                        </video>
+                        <div id="campaign-caption" class="tape-caption" hidden></div>
+                      </div>
+                      <div class="campaign-archive-tools">
+                        <button id="campaign-play" type="button">▶ Play</button>
+                        <button id="campaign-rewind" type="button">◀◀ Rewind</button>
+                        <button id="campaign-cc" type="button" aria-pressed="false" hidden>CC</button>
+                      </div>
+                    </div>
+                    <div id="campaign-reader-body"></div>
+                  </div>
+                </section>
+                <div id="campaign-panel" class="campaign-panel" tabindex="-1">
+                  <p id="campaign-status" role="status"></p>
+                  <div class="campaign-actions">
+                    <div id="campaign-buttons"></div>
+                    <button type="button" data-post-it aria-controls="post-it" aria-expanded="false">My notes</button>
+                  </div>
+                </div>
+              </section>
               <div id="orientation-view" class="view" hidden>
                 <video id="orientation-tape" aria-label="Apex new employee orientation tape" src="media/orientation.mp4?v=3" poster="media/orientation.jpg" playsinline preload="none">
                   <track kind="captions" srclang="en" label="English" src="media/orientation.vtt">

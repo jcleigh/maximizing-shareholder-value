@@ -1,6 +1,6 @@
 # Maximizing Shareholder Value
 
-A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The opening chapters now reach Operations after Facilities, Purchasing, Service Desk, the basement IT detour, and Personnel.
+A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The opening tour ends in Operations. Afterward, the player’s office opens a campaign that continues through Training, HR Records, Account Services, Finance, and the Boardroom.
 
 ## Play locally
 
@@ -10,7 +10,7 @@ Run this from the repository root with Python 3.
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. The **Room testing** links open any playable department or the basement IT detour directly.
+Open [the local game](http://127.0.0.1:8000/) and select **Start orientation**. **Continue campaign** resumes the last signed opening decision or the current investigation. The **Room testing** shortcuts have separate state. **Executive Office** uses sample opening decisions to jump straight to the first investigation.
 
 Click people and objects in each office to talk, inspect records, or open the decision terminal. Use **My notes** to keep track of clues while you work.
 
@@ -35,7 +35,7 @@ A single track plays across all three modules. Tracks start after the player cho
 ## Development
 
 - `dist/` contains the game source and the files to publish. Serve this directory as-is.
-- `tests/` contains the balance and personnel tests.
+- `tests/` covers balance, personnel decisions, and campaign departures and saves.
 
 Run the tests with Node.js using its built-in test runner. There are no packages to install.
 
@@ -65,6 +65,12 @@ node --test
 #### Crossing into the next module
 
 The FMV sequence maps chapter IDs to the engine’s ordered cases. Service Desk to Personnel crosses the first module boundary, where the engine resets its per-module case index. Use the shared **Continue** action so prior decisions and financial consequences carry forward. Check `startChapter()` and `nextStep()` when a room needs its own setup or hints.
+
+#### Campaign and return visits
+
+The opening tour hands its signed decisions and financial run to [the campaign player](dist/fmv/campaign.mjs). The [campaign state](dist/fmv/campaign-state.mjs) selects and records departures at story checkpoints. A return visit reads the recorded transfer. Only opening a new assignment creates an engine room and posts its arrival costs.
+
+The post-Operations campaign has playable puzzles, investigations, and both endings. The new conversations use written dialogue pending filmed performances. The two-hour target still needs timed first-time playtests.
 
 ## Distribute
 

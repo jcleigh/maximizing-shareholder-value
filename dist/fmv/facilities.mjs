@@ -8,6 +8,8 @@ import { bindCaptions } from "./caption-settings.mjs?v=2";
 import { createShiftBoard } from "./shift-board.mjs";
 import { cartons, createReleaseChecklist } from "./release-checklist.mjs?v=1";
 import { createSceneAmbience } from "./scene-ambience.mjs";
+import { createCampaign } from "./campaign.mjs";
+import { beginInvestigation, loadSave, packRun, signedCase, unpackRun, writeSave } from "./campaign-state.mjs";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
@@ -15,14 +17,20 @@ const chapters = [facilities, purchasing, serviceDesk, personnel, operations];
 const cases = modules.flatMap(module => module.cases);
 const requestedDepartment = route.get("department");
 const startsInIt = requestedDepartment === "it";
+const campaignTest = requestedDepartment === "campaign";
+const campaignRun = !requestedDepartment && (route.has("orientation") || route.has("resume"));
+const resumed = campaignRun && route.has("resume") ? loadSave() : null;
 const firstChapter = Math.max(0, chapters.findIndex(entry => entry.key === (startsInIt ? "service-desk" : requestedDepartment)));
-const startsWithOrientation = route.get("orientation") === "1" && firstChapter === 0;
-const run = newRun();
+const startsWithOrientation = campaignRun && !resumed;
+const run = resumed ? unpackRun(resumed.run) : newRun();
+const campaignRecords = resumed ? resumed.records : [];
+let campaignState = resumed?.story ?? null;
+let savedCheckpoint = resumed;
 let openingPrice = run.price;
-let room = createRoom(run);
+let room = resumed ? null : createRoom(run);
 let chapter = facilities;
 let chapterIndex = 0;
-let runCaseIndex = 0;
+let runCaseIndex = resumed?.completedChapter ?? 0;
 const entrance = get("entrance");
 const orientationTape = get("orientation-tape");
 const orientationPlay = get("orientation-play");
@@ -59,6 +67,7 @@ const views = {
   terminal: [get("terminal-view"), get("terminal-actions")],
   "shift-board": [get("shift-board-view"), get("shift-board-actions")],
   "release-checklist": [get("release-checklist-view"), get("release-checklist-actions")],
+  campaign: [get("campaign-view")],
   "dispatch-failure": [get("dispatch-failure-view")],
   "outage-conversation": [get("outage-conversation-view"), get("outage-actions")],
   "it-entrance": [get("it-entrance-view"), get("it-entrance-actions")],
@@ -120,6 +129,7 @@ function chapterPuzzle() {
 }
 
 function nextStep() {
+  if (currentView === "campaign") return "";
   const consulted = room.reviewed.has(0);
   const readRecord = room.reviewed.has(1) || room.reviewed.has(2);
   if (currentView === "orientation") return "Watch the orientation tape before visiting Facilities.";
@@ -166,8 +176,8 @@ function nextStep() {
 }
 
 function updateCaseStatus() {
-  caseStatus.hidden = Boolean(room.outcome);
-  if (!room.outcome) caseStatus.textContent = nextStep();
+  caseStatus.hidden = currentView === "campaign" || Boolean(room?.outcome);
+  if (!caseStatus.hidden) caseStatus.textContent = nextStep();
 }
 
 function review(index) {
@@ -190,7 +200,7 @@ function updatePostIt() {
   const openPaper = paperDialogs.find(dialog => dialog.open);
   const host = openPaper ? openPaper.querySelector(".paper-spread") : workspace;
   if (postIt.parentElement !== host) host.append(postIt);
-  const supportsNotes = ["records", "terminal", "shift-board", "release-checklist", "it-office", "it-panel"].includes(currentView);
+  const supportsNotes = ["records", "terminal", "shift-board", "release-checklist", "it-office", "it-panel", "campaign"].includes(currentView);
   postIt.hidden = !postItOpen || (!openPaper && !supportsNotes);
   for (const button of postItButtons) button.setAttribute("aria-expanded", String(!postIt.hidden));
 }
@@ -439,8 +449,8 @@ function showCompletion(previousPrice) {
   get("completion-department").textContent = room.file.department;
   const next = get("next-department");
   const upcoming = chapters[chapterIndex + 1];
-  next.hidden = !upcoming;
-  if (upcoming) next.textContent = "Continue to " + cases.find(file => file.id === upcoming.caseId).department;
+  next.hidden = !upcoming && !campaignState;
+  next.textContent = upcoming ? "Continue to " + cases.find(file => file.id === upcoming.caseId).department : "Return to your office";
   get("completion-decision").textContent = room.outcome.name;
   get("completion-result").textContent = room.outcome.result;
   get("completion-opening").textContent = money(openingPrice);
@@ -555,8 +565,48 @@ function startChapter(index) {
   showView("entrance", "enter");
 }
 
+function saveCheckpoint(completedChapter = chapters.length - 1) {
+  if (!campaignRun) return;
+  const snapshot = {
+    run: packRun(run),
+    records: campaignRecords,
+    story: campaignState,
+    completedChapter,
+    notes: postItText.value,
+  };
+  savedCheckpoint = JSON.parse(JSON.stringify(snapshot));
+  const written = writeSave(savedCheckpoint);
+  get("campaign-save-status").hidden = written;
+}
+
+function launchCampaign() {
+  get("completion").hidden = true;
+  showView("campaign", "campaign-panel");
+  const start = createCampaign({ run, records: campaignRecords, state: campaignState, save: saveCheckpoint });
+  start((department, title, assignment) => {
+    document.title = department + " · Maximizing Shareholder Value";
+    get("department-name").textContent = department;
+    get("department-case").textContent = title;
+    get("assignment").textContent = assignment;
+    caseStatus.hidden = true;
+  });
+}
+
+function seedCampaignTest() {
+  for (const [index] of chapters.entries()) {
+    if (index) advance(run);
+    const sample = index ? createRoom(run) : room;
+    for (const source of sample.file.sources.keys()) readSource(sample, source, { chargeReview: false });
+    if (sample.file.workflow === "triage") resolveTriage(sample, 0);
+    sign(sample, 1);
+    campaignRecords.push(signedCase(sample, index === 0 || index === 1));
+  }
+  campaignState = beginInvestigation(campaignRecords);
+  launchCampaign();
+}
+
 get("renewal-copy").textContent = "Full renewal is due this quarter. Partial renewal covers six high-volume machines at a higher rate per unit. Identify the covered units by asset tag when filing the renewal.";
-get("log-copy").textContent = room.file.sources[2].text;
+get("log-copy").textContent = cases[0].sources[2].text;
 populateTable("vendor-schedule", assets);
 populateTable("call-log", callLog);
 populateTable("fax-models", offeredModels);
@@ -747,14 +797,40 @@ decisionForm.addEventListener("submit", event => {
   if (!choice) return;
   const index = Number(choice.value);
   const previousPrice = run.price;
-  if (!optionRestriction(room.file.options[index]) && sign(room, index)) showCompletion(previousPrice);
+  if (optionRestriction(room.file.options[index]) || !sign(room, index)) return;
+  if (campaignRun) {
+    const advanced = puzzleSolved || (chapter === serviceDesk &&
+      room.outcome.flag === "desk-budget" && dispatchRecordsRead());
+    campaignRecords.push(signedCase(room, advanced));
+    if (chapter === operations) campaignState = beginInvestigation(campaignRecords);
+    saveCheckpoint(chapterIndex);
+  }
+  showCompletion(previousPrice);
 });
 get("next-department").addEventListener("click", () => {
-  if (chapterIndex < chapters.length - 1 && room.outcome) startChapter(chapterIndex + 1);
+  if (!room.outcome) return;
+  if (chapterIndex < chapters.length - 1) startChapter(chapterIndex + 1);
+  else if (campaignState) launchCampaign();
 });
-get("restart").addEventListener("click", () => location.reload());
+get("restart").addEventListener("click", () => {
+  if (route.has("resume")) location.search = "orientation=1";
+  else location.reload();
+});
+postItText.addEventListener("input", () => {
+  if (campaignState) saveCheckpoint();
+  else if (savedCheckpoint) {
+    savedCheckpoint.notes = postItText.value;
+    writeSave(savedCheckpoint);
+  }
+});
 
-if (firstChapter) {
+if (resumed) {
+  postItText.value = resumed.notes ?? "";
+  if (campaignState) launchCampaign();
+  else startChapter(resumed.completedChapter + 1);
+} else if (campaignTest) {
+  seedCampaignTest();
+} else if (firstChapter) {
   startChapter(firstChapter);
   if (startsInIt) {
     // The regular detour begins after Sandra and both Service Desk records are reviewed.

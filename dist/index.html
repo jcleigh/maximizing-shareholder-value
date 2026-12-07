@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A first-person FMV adventure set inside a 1997 corporate orientation tape.">
   <title>Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="menu.css?v=2">
+  <link rel="stylesheet" href="menu.css?v=3">
 </head>
 <body>
   <main class="orientation" aria-labelledby="game-title">
@@ -16,6 +16,7 @@
       <p class="premise">A first-person FMV adventure. You’re Apex’s newest executive, and every decision you sign moves the stock price.</p>
 
       <a class="start" href="fmv/?orientation=1"><span aria-hidden="true">▶</span> Start orientation</a>
+      <a class="start" id="resume-campaign" href="fmv/?resume=1" hidden>Continue campaign</a>
 
       <nav class="room-links" aria-labelledby="test-rooms">
         <h2 id="test-rooms">Room testing</h2>
@@ -25,8 +26,13 @@
         <a href="fmv/?department=personnel">Personnel</a>
         <a href="fmv/?department=operations">Operations</a>
         <a href="fmv/?department=it">IT</a>
+        <a href="fmv/?department=campaign">Executive Office</a>
       </nav>
     </div>
   </main>
+  <script type="module">
+    import { loadSave } from "./fmv/campaign-state.mjs";
+    document.querySelector("#resume-campaign").hidden = !loadSave();
+  </script>
 </body>
 </html>
