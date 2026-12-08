@@ -84,22 +84,59 @@ body { margin: 0; }
   inset-inline-start: 0;
   width: min(27rem, calc(100cqw - 2 * var(--screen-gutter)));
   max-height: min(22rem, calc(75cqw - var(--menu-target-size) - 2 * var(--screen-gutter) - 0.35rem));
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
+.menu-context { min-height: 0; overflow: auto; }
 .player-menu h1 { margin: 0; font: 1.8rem / 1 VT323, monospace; color: #c9f5d0; }
 .player-menu p { margin: 0.45rem 0; }
 #department-case { font-weight: bold; }
 #case-status { color: #efdfa9; }
 #fullscreen-status { color: #efdfa9; }
 .menu-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.8rem;
-  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  gap: 0.35rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #71867666;
 }
-.menu-actions a { color: inherit; }
+
+#player-menu .menu-actions > :is(button, a) {
+  display: grid;
+  min-height: 2.2rem;
+  padding: 0.22em 0.35em;
+  place-items: center;
+  border: 1px solid #718676;
+  background: #25342a;
+  color: #f2efde;
+  text-align: center;
+  text-decoration: none;
+}
+
+#player-menu .menu-actions > :is(a, button:enabled):hover { background: #354a3c; }
+#player-menu .menu-actions > button:disabled { opacity: 0.55; }
+
+.save-notice {
+  position: absolute;
+  z-index: 9;
+  inset: var(--screen-gutter) auto auto var(--screen-gutter);
+  max-width: calc(100% - 2 * var(--screen-gutter));
+  margin: 0;
+  pointer-events: none;
+  font: var(--control-font-size) / 1.2 var(--osd-font-family);
+}
+
+.save-notice:not(:empty) {
+  padding: 0.25em 0.55em;
+  border: 1px solid #718676;
+  background: #101a14f5;
+  color: #c9f5d0;
+}
+
+.save-notice[data-error]:not(:empty) { color: #efdfa9; }
 
 .post-it {
   min-width: 0;
@@ -172,6 +209,9 @@ body { margin: 0; }
 }
 
 .scene-idle.is-playing { opacity: 1; }
+
+.static-playtest .dispatch-failure-screen { animation: none; }
+.static-playtest .mainframe-lamps { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .view > .scene-idle { display: none; }
@@ -260,6 +300,29 @@ body { margin: 0; }
   z-index: 1;
   pointer-events: none;
   background: repeating-linear-gradient(to bottom, #ccded121 0 1px, transparent 1px 3px);
+}
+
+.tape-end-title:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #e9ffed;
+  font: clamp(2.4rem, 10cqw, 7rem) / 1 var(--osd-font-family);
+  text-shadow: 0 2px 8px #000;
+}
+
+.tape-end-title[data-blackout] { background: #000; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tape-end-title:not([hidden]) { animation: tape-title-in 400ms ease-out both; }
+}
+
+@keyframes tape-title-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .tape-caption {

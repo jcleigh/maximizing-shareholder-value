@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { advance, createRoom, newRun, readSource, resolveTriage, sign } from "../dist/game.mjs";
-import { beginInvestigation, packRun, recordDeparture, signedCase, unpackRun } from "../dist/fmv/campaign-state.mjs";
+import { beginInvestigation, contacts, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "../dist/fmv/campaign-state.mjs";
+import { creditsUpdates } from "../dist/fmv/campaign-content.mjs";
 
 function openingRun(choices, verified = []) {
   const run = newRun(0, 12345);
@@ -60,4 +61,42 @@ test("save serialization preserves financial and case state without creating a r
   assert.deepEqual(restored, run);
   assert.equal(restored.price, saved.price);
   assert.deepEqual(restored.memos, saved.memos);
+});
+
+test("manual saves and autosaves stay separate for campaign and playtest", t => {
+  const storage = new Map();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  });
+  const { run, records } = openingRun([0, 0, 0, 0, 0]);
+  const snapshot = { run: packRun(run), records };
+  assert.equal(loadSave(), null);
+  assert.equal(writeSave({ ...snapshot, notes: "campaign auto" }), true);
+  assert.equal(writeSave({ ...snapshot, notes: "campaign manual" }, { manual: true }), true);
+  assert.equal(writeSave({ ...snapshot, notes: "legacy playtest" }, { staticMode: true }), true);
+  assert.equal(writeSave({ ...snapshot, notes: "playtest manual" }, { playtest: true, manual: true }), true);
+  assert.equal(loadSave().notes, "campaign auto");
+  assert.equal(loadSave({ manual: true }).notes, "campaign manual");
+  assert.equal(loadSave({ playtest: true }).notes, "legacy playtest");
+  assert.equal(loadSave({ playtest: true, manual: true }).notes, "playtest manual");
+});
+
+test("credits reflect the actual first departure and the rollout choice", () => {
+  const { records } = openingRun([2, 1, 2, 1, 1], [1]);
+  const state = beginInvestigation(records);
+  const second = recordDeparture(state, records, "second");
+  const stopped = creditsUpdates("delete", state.departures);
+  const continued = creditsUpdates("continue", state.departures);
+  assert.deepEqual(stopped.map(card => card.name),
+    ["Marlene", "Ken", "Sandra", "Paul", "Rita", "Luis", "Lynn", "Martin", "Elaine", "June"]);
+  assert.match(stopped.find(card => card.name === "Ken").update, /^Returned to Apex/);
+  assert.match(continued.find(card => card.name === "Ken").update, /^Apex moved the work to Program Services/);
+  assert.match(stopped.find(card => card.name === contacts[second.id].name).update, /unsigned/);
+  assert.notEqual(stopped.at(-1).update, continued.at(-1).update);
 });

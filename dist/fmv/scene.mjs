@@ -19,6 +19,7 @@ const tapeMute = document.querySelector("#tape-mute");
 const tapeCaptions = document.querySelector("#tape-captions");
 const tapeCounter = document.querySelector("#tape-counter");
 const captionLayer = document.querySelector("#tape-caption");
+const endTitle = document.querySelector("#tape-end-title");
 const clips = [opening, followup];
 const conversation = document.querySelector("#conversation-view");
 const conversationActions = document.querySelector("#conversation-actions");
@@ -28,10 +29,14 @@ const idleLoop = createIdleLoop(idleVideo);
 let showingWrittenReply = false;
 let activeClip = opening;
 let canAskFollowup = false;
+let endTitleAt = Infinity;
+let endTitleBlackAt = Infinity;
 export let followupAsked = false;
 
 function updateTransport() {
   const playing = !showingWrittenReply && !activeClip.paused && !activeClip.ended;
+  endTitle.hidden = opening.hidden || activeClip !== opening || opening.currentTime < endTitleAt;
+  endTitle.toggleAttribute("data-blackout", !endTitle.hidden && opening.currentTime >= endTitleBlackAt);
   conversationActions.dataset.playing = String(playing);
   tapeLabel.textContent = playing ? "Pause" : "Play";
   tapeSymbol.textContent = playing ? "Ⅱ" : "▶";
@@ -120,14 +125,16 @@ function setClipMedia(clip, media) {
   }
 }
 
-export function setConversation({ still, idle, alt, introductionMedia, replyMedia, opening: introduction, question: prompt, reply }) {
+export function setConversation({ still, idle, alt, introductionMedia, replyMedia, opening: introduction, question: prompt, reply }, { alreadyAsked = false } = {}) {
   pauseConversation();
   if (idle) idleVideo.src = idle;
   else idleVideo.removeAttribute("src");
   canAskFollowup = false;
-  followupAsked = false;
+  followupAsked = alreadyAsked;
   showingWrittenReply = false;
   activeClip = opening;
+  endTitleAt = introductionMedia?.endTitleAt ?? Infinity;
+  endTitleBlackAt = introductionMedia?.endTitleBlackAt ?? Infinity;
   setClipMedia(opening, introductionMedia);
   setClipMedia(followup, replyMedia);
   followup.hidden = true;

@@ -2,10 +2,11 @@ import { createIdleLoop } from "./idle-loop.mjs";
 import { bindSingleClipTransport } from "./tape-transport.mjs";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
 import { createSceneAmbience } from "./scene-ambience.mjs";
+import { walkToDoor } from "./entrance-motion.mjs?v=3";
 
 const get = id => document.getElementById(id);
 
-export function createDispatchDetour({ showView, showPaper, returnToServiceDesk }) {
+export function createDispatchDetour({ showView, showPaper, approachServiceDesk, returnToServiceDesk, onProgress, staticMode = false }) {
   const sandraView = get("outage-conversation-view");
   const outageVideo = get("outage-video");
   const outageIdle = get("outage-idle");
@@ -44,9 +45,11 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   const openPanelButton = get("it-open-panel");
   const evidence = new Set();
   let phase = "armed";
+  let skipStillEntrance;
   const { update: updateAmbience, stop: stopAmbience } = createSceneAmbience({
     url: "media/it-mainframe-hum.wav",
     canPlay() {
+      if (staticMode) return false;
       const readingTranscript = !paulView.hidden && paulTranscript.open && paulVideo.paused;
       return !paulVideo.muted && (!officeView.hidden || !panelView.hidden || readingTranscript);
     },
@@ -161,6 +164,10 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
 
   function setSandraMedia(returning) {
     outageStill.src = outageStill.dataset.src;
+    if (staticMode) return;
+    for (const track of outageVideo.querySelectorAll("track[data-src]")) {
+      if (!track.hasAttribute("src")) track.src = track.dataset.src;
+    }
     outageVideo.poster = outageStill.src;
     const source = returning ? outageVideo.dataset.restorationSrc : outageVideo.dataset.src;
     if (source) outageVideo.src = source;
@@ -213,16 +220,22 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   restorationTrack.addEventListener("cuechange", updateOutageCaptions);
   bindCaptions(outageCc, () => [outageTrack, restorationTrack], updateOutageCaptions);
 
-  function enterIt() {
-    phase = "it";
+  function prepareIt() {
     outageVideo.pause();
     outagePlayback.open = false;
     transcript.open = false;
     idleLoop.setWaiting(false);
     office.src = office.dataset.src;
-    officeIdleVideo.src = officeIdleVideo.dataset.src;
     emptyOffice.src = emptyOffice.dataset.src;
     paulPortrait.src = paulPortrait.dataset.src;
+    if (staticMode) {
+      const entranceStill = get("it-entrance-still");
+      entranceStill.src = "media/it-entry.jpg?v=2";
+      entranceStill.hidden = false;
+      entrance.hidden = true;
+      return;
+    }
+    officeIdleVideo.src = officeIdleVideo.dataset.src;
     paulIdleVideo.src = paulIdleVideo.dataset.src;
     paulVideo.poster = paulPortrait.src;
     paulVideo.src = paulVideo.dataset.src;
@@ -230,10 +243,40 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     track.src = track.dataset.src;
     entrance.poster = "media/it-entry.jpg?v=2";
     entrance.src = "media/it-entry.mp4?v=2";
+  }
+
+  function showItEntrance() {
     showView("it-entrance", "skip-it-entrance");
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!staticMode && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       entrance.play().catch(() => {});
     }
+  }
+
+  function enterIt() {
+    phase = "it";
+    prepareIt();
+    showItEntrance();
+  }
+
+  function showPanel() {
+    officeIdleLoop.setWaiting(false);
+    showView("it-panel", "it-panel-title");
+  }
+
+  function markRepaired() {
+    phase = "repaired";
+    officeIdleLoop.setWaiting(false);
+    office.hidden = true;
+    emptyOffice.hidden = false;
+    talkToPaul.hidden = true;
+    feedback.textContent = "Dispatch link restored. Paul is heading upstairs with a replacement lead.";
+    updatePanel();
+  }
+
+  function showReturn() {
+    phase = "returning";
+    setSandraMedia(true);
+    showSandraScene();
   }
 
   goToIt.addEventListener("click", () => {
@@ -241,7 +284,21 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
   });
   leaveRestoration.addEventListener("click", finishReturn);
   entrance.addEventListener("ended", showOffice);
-  get("skip-it-entrance").addEventListener("click", showOffice);
+  get("skip-it-entrance").addEventListener("click", event => {
+    if (!staticMode) {
+      showOffice();
+    } else if (skipStillEntrance) {
+      skipStillEntrance();
+    } else {
+      const control = event.currentTarget;
+      control.textContent = "Skip entrance";
+      skipStillEntrance = walkToDoor(get("it-entrance-still"), () => {
+        skipStillEntrance = undefined;
+        control.textContent = "Enter IT";
+        showOffice();
+      });
+    }
+  });
 
   talkToPaul.addEventListener("click", () => {
     if (phase !== "it") return;
@@ -249,7 +306,7 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     evidence.add("technician");
     updatePanel();
     showView("it-conversation", "leave-it-conversation");
-    if (paulVideo.error) {
+    if (staticMode || paulVideo.error) {
       showPaulTranscript();
       return;
     }
@@ -263,14 +320,12 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     get("it-" + item).addEventListener("click", () => {
       evidence.add(item);
       updatePanel();
+      onProgress();
       showPaper(get("it-" + item + "-dialog"));
     });
   }
   for (const button of [get("it-rack"), openPanelButton]) {
-    button.addEventListener("click", () => {
-      officeIdleLoop.setWaiting(false);
-      showView("it-panel", "it-panel-title");
-    });
+    button.addEventListener("click", showPanel);
   }
   get("it-back").addEventListener("click", showOffice);
   form.addEventListener("change", () => {
@@ -286,20 +341,14 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
       feedback.textContent = "Dispatch is still offline. Check the circuit ID against the port chart.";
       return;
     }
-    phase = "repaired";
-    office.hidden = true;
-    emptyOffice.hidden = false;
-    talkToPaul.hidden = true;
-    feedback.textContent = "Dispatch link restored. Paul is heading upstairs with a replacement lead.";
-    updatePanel();
+    markRepaired();
+    onProgress();
     returnButton.focus({ preventScroll: true });
   });
   for (const button of [returnButton, officeReturnButton]) {
     button.addEventListener("click", () => {
       if (phase !== "repaired") return;
-      phase = "returning";
-      setSandraMedia(true);
-      showSandraScene();
+      approachServiceDesk(showReturn);
     });
   }
 
@@ -307,10 +356,35 @@ export function createDispatchDetour({ showView, showPaper, returnToServiceDesk 
     enterIt,
     updateAmbience,
     get restored() { return phase === "restored"; },
+    snapshot() {
+      return { phase, evidence: [...evidence] };
+    },
+    restore(saved, view) {
+      phase = saved.phase;
+      if (phase === "armed" || phase === "restored") return false;
+      if (phase === "failed" || phase === "briefing") {
+        phase = "briefing";
+        if (!staticMode) outageIdle.src = outageIdle.dataset.src;
+        setSandraMedia(false);
+        showSandraScene();
+      } else if (phase === "returning") {
+        showReturn();
+      } else {
+        prepareIt();
+        for (const item of saved.evidence) evidence.add(item);
+        if (phase === "repaired") markRepaired();
+        else updatePanel();
+        if (phase === "repaired" && view === "entrance") approachServiceDesk(showReturn);
+        else if (view === "it-entrance") showItEntrance();
+        else if (view === "it-panel") showPanel();
+        else showOffice();
+      }
+      return true;
+    },
     interrupt() {
       if (phase !== "armed") return false;
       phase = "failed";
-      outageIdle.src = outageIdle.dataset.src;
+      if (!staticMode) outageIdle.src = outageIdle.dataset.src;
       setSandraMedia(false);
       showView("dispatch-failure", "dispatch-error");
       setTimeout(() => {

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Investigate Apex’s departments in a 1997 first-person executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=43">
-  <link rel="stylesheet" href="campaign.css">
-  <script type="module" src="facilities.mjs?v=75"></script>
+  <link rel="stylesheet" href="scene.css?v=47">
+  <link rel="stylesheet" href="campaign.css?v=14">
+  <script type="module" src="facilities.mjs?v=120"></script>
 </head>
 <body>
   <main class="deck">
@@ -17,45 +17,41 @@
           <div id="player-menu" class="player-menu">
             <button id="player-menu-toggle" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="player-menu-panel"><span aria-hidden="true">☰</span></button>
             <div id="player-menu-panel" class="osd-panel" hidden>
-              <h1 id="department-name">Facilities</h1>
-              <p id="department-case">Preventive Maintenance</p>
-              <p id="assignment"></p>
-              <p id="case-status" role="status"></p>
+              <div class="menu-context">
+                <h1 id="department-name">Facilities</h1>
+                <p id="department-case">Preventive Maintenance</p>
+                <p id="assignment"></p>
+                <p id="case-status" role="status"></p>
+                <p id="fullscreen-status" role="status" hidden></p>
+              </div>
               <div class="menu-actions">
+                <button id="save-game" type="button" hidden>Save game</button>
+                <button id="load-game" type="button" disabled hidden>Load game</button>
                 <a href="../">Main menu</a>
                 <button id="fullscreen" type="button" hidden>Full screen</button>
+                <button id="campaign-notes" type="button" data-post-it aria-controls="post-it" aria-expanded="false" hidden>My notes</button>
               </div>
-              <p id="fullscreen-status" role="status" hidden></p>
-              <p id="campaign-save-status" role="status" hidden>Autosave is unavailable in this window.</p>
             </div>
           </div>
+          <p id="campaign-save-status" class="save-notice" role="status"></p>
           <div class="monitor">
             <div class="tape-picture">
-              <section id="campaign-view" class="view campaign-view" aria-label="Campaign" hidden>
+              <section id="campaign-view" class="view campaign-view" aria-label="Campaign" tabindex="-1" hidden>
                 <img id="campaign-image" alt="">
                 <video id="campaign-idle" class="scene-idle" muted loop playsinline preload="none" aria-hidden="true"></video>
                 <div id="campaign-hotspots"></div>
+                <section id="campaign-terminal" class="view terminal-view" aria-labelledby="campaign-terminal-heading" hidden>
+                  <div class="terminal-window">
+                    <header class="terminal-titlebar"><h2 id="campaign-terminal-heading" tabindex="-1"></h2></header>
+                  </div>
+                </section>
+                <section id="campaign-credits" class="campaign-credits" aria-label="Ending credits" tabindex="-1" hidden></section>
                 <section id="campaign-reader" class="campaign-reader" aria-labelledby="campaign-reader-heading" hidden>
                   <header>
                     <h2 id="campaign-reader-heading" tabindex="-1"></h2>
                     <button id="campaign-close" type="button">Close</button>
                   </header>
-                  <div id="campaign-reader-content">
-                    <div id="campaign-archive" class="campaign-archive" hidden>
-                      <div class="campaign-archive-frame">
-                        <video id="campaign-film" playsinline preload="none" aria-label="Archived consultation" hidden>
-                          <track kind="captions" srclang="en" label="English">
-                        </video>
-                        <div id="campaign-caption" class="tape-caption" hidden></div>
-                      </div>
-                      <div class="campaign-archive-tools">
-                        <button id="campaign-play" type="button">▶ Play</button>
-                        <button id="campaign-rewind" type="button">◀◀ Rewind</button>
-                        <button id="campaign-cc" type="button" aria-pressed="false" hidden>CC</button>
-                      </div>
-                    </div>
-                    <div id="campaign-reader-body"></div>
-                  </div>
+                  <div id="campaign-reader-body"></div>
                 </section>
                 <div id="campaign-panel" class="campaign-panel" tabindex="-1">
                   <p id="campaign-status" role="status"></p>
@@ -66,17 +62,19 @@
                 </div>
               </section>
               <div id="orientation-view" class="view" hidden>
-                <video id="orientation-tape" aria-label="Apex new employee orientation tape" src="media/orientation.mp4?v=3" poster="media/orientation.jpg" playsinline preload="none">
-                  <track kind="captions" srclang="en" label="English" src="media/orientation.vtt">
+                <img id="orientation-still" src="media/orientation.jpg" alt="Apex Business Systems orientation title card" hidden>
+                <video id="orientation-tape" aria-label="Apex new employee orientation tape" poster="media/orientation.jpg" playsinline preload="none">
+                  <track kind="captions" srclang="en" label="English">
                 </video>
                 <div id="orientation-caption" class="tape-caption" lang="en" hidden><span></span></div>
               </div>
               <div id="entrance-view" class="view">
-                <video id="entrance" aria-label="Entering the Facilities office" playsinline muted preload="none" poster="media/facilities-entry.jpg?v=3" src="media/facilities-entry.mp4?v=3"></video>
+                <img id="entrance-still" alt="" hidden>
+                <video id="entrance" aria-label="Entering the Facilities office" playsinline muted preload="none"></video>
               </div>
               <div id="office-view" class="view" role="group" aria-label="Office" tabindex="-1" hidden>
                 <img id="office-image" src="media/facilities-office.jpg" alt="Marlene sits at her desk beside a CRT terminal and a tray of paperwork.">
-                <video id="office-idle" class="scene-idle" src="media/facilities-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <video id="office-idle" class="scene-idle" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <button type="button" class="hotspot marlene" id="talk"><span>Talk to Marlene</span></button>
                 <button type="button" class="hotspot records" id="look-at-records"><span>Inspect records</span></button>
                 <button type="button" class="hotspot terminal" id="terminal" data-terminal><span>Open decision terminal</span></button>
@@ -91,13 +89,14 @@
               </div>
               <div id="conversation-view" class="view" hidden>
                 <img id="conversation-still" alt="" hidden>
-                <video id="opening" aria-label="Marlene introduces the maintenance renewal" playsinline preload="metadata" poster="media/opening.jpg" src="media/opening.mp4">
-                  <track kind="captions" srclang="en" label="English" src="media/opening.vtt">
+                <video id="opening" aria-label="Marlene introduces the maintenance renewal" playsinline preload="metadata">
+                  <track kind="captions" srclang="en" label="English">
                 </video>
-                <video id="followup" aria-label="Marlene explains which machines to cover" playsinline preload="none" poster="media/followup.jpg" src="media/followup.mp4" hidden>
-                  <track kind="captions" srclang="en" label="English" src="media/followup.vtt">
+                <video id="followup" aria-label="Marlene explains which machines to cover" playsinline preload="none" hidden>
+                  <track kind="captions" srclang="en" label="English">
                 </video>
-                <video id="conversation-idle" class="scene-idle" src="media/marlene-conversation-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <video id="conversation-idle" class="scene-idle" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div id="tape-end-title" class="tape-end-title" hidden>The End</div>
                 <div id="tape-caption" class="tape-caption" lang="en" hidden><span></span></div>
               </div>
               <section id="dispatch-failure-view" class="view dispatch-failure" aria-label="Dispatch terminal" hidden>
@@ -144,13 +143,14 @@
               <section id="outage-conversation-view" class="view" aria-label="Sandra reports the outage" hidden>
                 <img id="outage-still" alt="" data-src="media/sandra-followup.jpg?v=2">
                 <video id="outage-video" data-src="media/sandra-outage.mp4" data-restoration-src="media/sandra-restoration.mp4" aria-label="Sandra reports the recurring terminal failure" playsinline preload="none" hidden>
-                  <track kind="captions" srclang="en" label="Outage" src="media/sandra-outage.vtt">
-                  <track kind="captions" srclang="en" label="Restoration" src="media/sandra-restoration.vtt">
+                  <track kind="captions" srclang="en" label="Outage" data-src="media/sandra-outage.vtt">
+                  <track kind="captions" srclang="en" label="Restoration" data-src="media/sandra-restoration.vtt">
                 </video>
                 <video id="outage-idle" class="scene-idle" data-src="media/sandra-outage-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <div id="outage-cc-text" class="tape-caption" lang="en" hidden><span></span></div>
               </section>
               <div id="it-entrance-view" class="view" hidden>
+                <img id="it-entrance-still" alt="The basement corridor outside IT" hidden>
                 <video id="it-entrance" aria-label="Walking down the basement corridor to IT" playsinline muted preload="none"></video>
               </div>
               <div id="it-office-view" class="view" role="group" aria-label="Basement IT office" tabindex="-1" hidden>
@@ -270,6 +270,11 @@
             </details>
             <button id="orientation-cc" type="button" aria-pressed="false" aria-label="Orientation captions">CC</button>
             <button id="skip-orientation" type="button" aria-label="Skip orientation">Skip</button>
+          </div>
+          <div id="campaign-entrance-actions" class="scene-actions entrance-actions" hidden></div>
+          <div id="campaign-terminal-actions" class="scene-actions" hidden>
+            <button id="leave-campaign-terminal" class="scene-back" type="button"><span aria-hidden="true">←</span> Back to office</button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
           </div>
           <div id="entrance-actions" class="scene-actions entrance-actions">
             <button id="enter" class="entrance-primary" type="button">Enter Facilities</button>

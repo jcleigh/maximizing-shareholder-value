@@ -1,36 +1,44 @@
 import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=5";
 import { assets, callLog } from "./maintenance.mjs?v=2";
-import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=27";
+import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=28";
 import { inventoryLots, offeredModels } from "./inventory.mjs";
-import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=17";
-import { createDispatchDetour } from "./dispatch-outage.mjs?v=20";
+import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=20";
+import { createDispatchDetour } from "./dispatch-outage.mjs?v=27";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
 import { createShiftBoard } from "./shift-board.mjs";
 import { cartons, createReleaseChecklist } from "./release-checklist.mjs?v=1";
 import { createSceneAmbience } from "./scene-ambience.mjs";
-import { createCampaign } from "./campaign.mjs";
-import { beginInvestigation, loadSave, packRun, signedCase, unpackRun, writeSave } from "./campaign-state.mjs";
+import { createCampaign } from "./campaign.mjs?v=42";
+import { departmentClips, nextInvestigation } from "./campaign-content.mjs?v=24";
+import { walkToDoor } from "./entrance-motion.mjs?v=3";
+import { beginInvestigation, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "./campaign-state.mjs?v=4";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
+const staticMode = route.get("presentation") === "static";
+const playtest = staticMode || route.has("playtest");
+document.body.classList.toggle("static-playtest", staticMode);
 const chapters = [facilities, purchasing, serviceDesk, personnel, operations];
 const cases = modules.flatMap(module => module.cases);
 const requestedDepartment = route.get("department");
 const startsInIt = requestedDepartment === "it";
-const campaignTest = requestedDepartment === "campaign";
+const boardroomTest = requestedDepartment === "boardroom";
+const hrTest = requestedDepartment === "hr-records";
+const campaignTestKey = requestedDepartment === "boardroom-case" ? "boardroom" : requestedDepartment;
+const campaignTestRoom = Object.keys(departmentClips).find(id => departmentClips[id].key === campaignTestKey);
+const campaignTest = requestedDepartment === "campaign" || hrTest || Boolean(campaignTestRoom);
 const campaignRun = !requestedDepartment && (route.has("orientation") || route.has("resume"));
-const resumed = campaignRun && route.has("resume") ? loadSave() : null;
+const resumed = campaignRun && route.has("resume") ? loadSave({ playtest, manual: route.get("resume") === "manual" }) : null;
 const firstChapter = Math.max(0, chapters.findIndex(entry => entry.key === (startsInIt ? "service-desk" : requestedDepartment)));
-const startsWithOrientation = campaignRun && !resumed;
 const run = resumed ? unpackRun(resumed.run) : newRun();
 const campaignRecords = resumed ? resumed.records : [];
 let campaignState = resumed?.story ?? null;
-let savedCheckpoint = resumed;
 let openingPrice = run.price;
+let decisionChange = 0;
 let room = resumed ? null : createRoom(run);
 let chapter = facilities;
 let chapterIndex = 0;
-let runCaseIndex = resumed?.completedChapter ?? 0;
+let runCaseIndex = resumed?.chapterProgress?.index ?? resumed?.completedChapter ?? 0;
 const entrance = get("entrance");
 const orientationTape = get("orientation-tape");
 const orientationPlay = get("orientation-play");
@@ -45,10 +53,14 @@ const workspace = get("scene-workspace");
 const playerMenu = get("player-menu");
 const menuToggle = get("player-menu-toggle");
 const menuPanel = get("player-menu-panel");
+const saveGame = get("save-game");
+const loadGame = get("load-game");
+const saveStatus = get("campaign-save-status");
 const fullscreenButton = get("fullscreen");
 const fullscreenStatus = get("fullscreen-status");
 const fullscreenTarget = document.documentElement;
 const postIt = get("post-it");
+const campaignNotes = get("campaign-notes");
 const postItText = get("post-it-text");
 const postItButtons = document.querySelectorAll("[data-post-it]");
 const coveragePicker = get("coverage-picker");
@@ -78,23 +90,36 @@ const views = {
 const paperDialogs = [...document.querySelectorAll(".paper-dialog")];
 const paperHotspots = document.querySelectorAll("[data-source]");
 let currentView = "entrance";
+let campaignConversation;
 let terminalReturnView = "office";
 let stationReturnView = "office";
 let puzzleSolved = false;
 let routingChange = 0;
 let postItOpen = false;
 let controlsTimeout;
+let saveNoticeTimeout;
+let autosaveFailed = false;
+let onEnterOffice = null;
+let skipStillEntrance;
+let autosaveReady = false;
 const opening = get("opening");
 const dockAmbience = createSceneAmbience({
   url: "media/operations-dock-hum.wav",
   canPlay() {
-    if (chapter !== operations || opening.muted) return false;
+    if (staticMode || chapter !== operations || opening.muted) return false;
     if (currentView === "conversation") return opening.ended && !opening.hidden;
     return ["office", "records", "terminal", "release-checklist"].includes(currentView);
   },
 });
 const detour = createDispatchDetour({
-  showView, showPaper,
+  showView, showPaper, staticMode, onProgress: saveCheckpoint,
+  approachServiceDesk(arrive) {
+    onEnterOffice = arrive;
+    entrance.currentTime = 0;
+    get("enter").disabled = false;
+    get("skip-entrance").hidden = true;
+    showView("entrance", "enter");
+  },
   returnToServiceDesk() {
     showView("office", "office-view");
   },
@@ -109,6 +134,7 @@ const shiftBoard = createShiftBoard({
   onVerified() {
     puzzleSolved = true;
     updateCaseStatus();
+    saveCheckpoint();
   },
 });
 const releaseChecklist = createReleaseChecklist({
@@ -121,6 +147,7 @@ const releaseChecklist = createReleaseChecklist({
   onVerified() {
     puzzleSolved = true;
     updateCaseStatus();
+    saveCheckpoint();
   },
 });
 
@@ -176,7 +203,7 @@ function nextStep() {
 }
 
 function updateCaseStatus() {
-  caseStatus.hidden = currentView === "campaign" || Boolean(room?.outcome);
+  caseStatus.hidden = inCampaign() || Boolean(room?.outcome);
   if (!caseStatus.hidden) caseStatus.textContent = nextStep();
 }
 
@@ -184,10 +211,11 @@ function review(index) {
   if (room.reviewed.has(index)) return;
   readSource(room, index, { chargeReview: false });
   updateCaseStatus();
+  saveCheckpoint();
 }
 
 function updateOfficeIdle() {
-  if (currentView !== "office" || room.outcome || reducedMotion.matches) {
+  if (staticMode || currentView !== "office" || room.outcome || reducedMotion.matches) {
     officeIdle.pause();
     return;
   }
@@ -200,13 +228,14 @@ function updatePostIt() {
   const openPaper = paperDialogs.find(dialog => dialog.open);
   const host = openPaper ? openPaper.querySelector(".paper-spread") : workspace;
   if (postIt.parentElement !== host) host.append(postIt);
-  const supportsNotes = ["records", "terminal", "shift-board", "release-checklist", "it-office", "it-panel", "campaign"].includes(currentView);
+  const supportsNotes = ["records", "terminal", "shift-board", "release-checklist", "it-office", "it-panel", "campaign"].includes(currentView) &&
+    get("campaign-credits").hidden && !get("campaign-view").hasAttribute("data-entrance");
   postIt.hidden = !postItOpen || (!openPaper && !supportsNotes);
   for (const button of postItButtons) button.setAttribute("aria-expanded", String(!postIt.hidden));
 }
 
 function showPlaybackControls() {
-  if (!views[currentView]?.some(element => element.classList.contains("conversation-extras"))) return;
+  if (!views[visibleView()]?.some(element => element.classList.contains("conversation-extras"))) return;
   workspace.dataset.controls = "";
   clearTimeout(controlsTimeout);
   controlsTimeout = setTimeout(() => delete workspace.dataset.controls, 1800);
@@ -217,10 +246,19 @@ function setMenuOpen(open) {
   menuToggle.setAttribute("aria-expanded", String(open));
 }
 
+function inCampaign() {
+  return currentView === "campaign" || currentView === "campaign-conversation";
+}
+
+function visibleView() {
+  return currentView === "campaign-conversation" ? "conversation" : currentView;
+}
+
 function showView(view, focusId) {
   currentView = view;
+  if (view !== "campaign") campaignNotes.hidden = true;
   for (const [name, elements] of Object.entries(views)) {
-    for (const element of elements) element.hidden = name !== view;
+    for (const element of elements) element.hidden = name !== visibleView();
   }
   updateCaseStatus();
   updateOfficeIdle();
@@ -229,11 +267,18 @@ function showView(view, focusId) {
   dockAmbience.update();
   showPlaybackControls();
   if (menuPanel.hidden) get(focusId).focus({ preventScroll: true });
+  if (!inCampaign()) saveCheckpoint();
 }
 
 function enterOffice() {
   if (currentView !== "entrance") return;
   entrance.pause();
+  if (onEnterOffice) {
+    const arrive = onEnterOffice;
+    onEnterOffice = null;
+    arrive();
+    return;
+  }
   showView("office", "office-view");
 }
 
@@ -255,15 +300,54 @@ function playOrientation() {
 
 function showOrientationTranscript() {
   if (currentView !== "orientation") return;
+  orientationTape.hidden = true;
+  get("orientation-still").hidden = false;
   orientationPlay.hidden = true;
   orientationCaptions.hidden = true;
   orientationCaption.hidden = true;
   orientationTranscript.open = true;
 }
 
-function leaveConversation() {
+function showOrientation() {
+  get("restart").textContent = "Restart orientation";
+  showView("orientation", "skip-orientation");
+  if (staticMode) {
+    const start = get("skip-orientation");
+    start.textContent = "Start assignment";
+    start.setAttribute("aria-label", "Start assignment in Facilities");
+    showOrientationTranscript();
+  } else {
+    orientationTape.src = "media/orientation.mp4?v=3";
+    orientationTape.querySelector("track").src = "media/orientation.vtt";
+    playOrientation();
+  }
+}
+
+function leaveConversation(completed = false) {
   pauseConversation();
-  showView("office", "talk");
+  if (campaignConversation) {
+    const { onReturn, onEnded } = campaignConversation;
+    campaignConversation = null;
+    setConversationDestination("office");
+    showView("campaign", "campaign-view");
+    (completed && onEnded ? onEnded : onReturn)();
+  } else {
+    showView("office", "talk");
+  }
+}
+
+function setConversationDestination(destination) {
+  const back = get("leave-conversation");
+  back.setAttribute("aria-label", "Back to " + destination);
+  back.querySelector(".back-destination").textContent = " to " + destination;
+}
+
+function playCampaignDialogue(config, callbacks) {
+  campaignConversation = callbacks;
+  setConversationDestination(callbacks.backTo ?? "office");
+  setConversation(config, { alreadyAsked: callbacks.alreadyAsked });
+  showView("campaign-conversation", "leave-conversation");
+  playConversation();
 }
 
 function openTerminal() {
@@ -456,17 +540,19 @@ function showCompletion(previousPrice) {
   get("completion-opening").textContent = money(openingPrice);
   get("completion-price").textContent = money(run.price);
   reportEvents();
-  const change = run.price - previousPrice;
+  decisionChange = run.price - previousPrice;
   const impact = get("completion-impact");
-  impact.textContent = signedMoney(change) + " per share";
-  impact.classList.toggle("loss", change < 0);
+  impact.textContent = signedMoney(decisionChange) + " per share";
+  impact.classList.toggle("loss", decisionChange < 0);
   get("completion").hidden = false;
   get("report-content").scrollTop = 0;
   get("completion-heading").focus({ preventScroll: true });
+  saveCheckpoint();
 }
 
-function loadChapter() {
+function loadChapter(progress) {
   const { department, title, brief, sources } = room.file;
+  setChapterPresentation(department, progress?.followupAsked);
   get("department-name").textContent = department;
   get("department-case").textContent = title;
   get("assignment").textContent = chapter.assignment ?? brief;
@@ -491,11 +577,43 @@ function loadChapter() {
     updateCoverageCount();
   }
   populateDecision();
+  if (chapter === serviceDesk) restoreSelection(routingForm, progress?.routingChoice);
+  restoreSelection(decisionForm, progress?.decisionChoice);
   updateDecision();
   updateCaseStatus();
 }
 
-function startChapter(index) {
+function restoreSelection(form, value) {
+  for (const input of form.querySelectorAll('input[type="radio"]')) input.checked = input.value === value;
+}
+
+function setChapterPresentation(department, alreadyAsked) {
+  const { media, conversation } = chapter;
+  const entryVersion = media.entryVersion ? "?v=" + media.entryVersion : "";
+  const entryImage = "media/" + media.entrance + ".jpg" + entryVersion;
+  const entranceStill = get("entrance-still");
+  entranceStill.hidden = !staticMode;
+  entrance.hidden = staticMode;
+  officeIdle.classList.remove("is-playing");
+  if (staticMode) {
+    entranceStill.src = entryImage;
+    entranceStill.alt = "Outside the " + department + " office";
+  } else {
+    entrance.poster = entryImage;
+    entrance.src = "media/" + media.entrance + ".mp4" + entryVersion;
+    entrance.setAttribute("aria-label", "Entering the " + department + " office");
+    officeIdle.src = media.idle;
+  }
+  get("office-image").src = media.office;
+  get("office-image").alt = media.officeAlt;
+  get("records-image").src = media.records;
+  get("records-image").alt = media.recordsAlt;
+  setConversation(staticMode ? {
+    ...conversation, idle: undefined, introductionMedia: undefined, replyMedia: undefined,
+  } : conversation, { alreadyAsked });
+}
+
+function startChapter(index, progress) {
   chapterIndex = index;
   chapter = chapters[index];
   const nextCaseIndex = cases.findIndex(file => file.id === chapter.caseId);
@@ -503,12 +621,14 @@ function startChapter(index) {
     advance(run);
     runCaseIndex += 1;
   }
-  openingPrice = run.price;
-  room = createRoom(run);
-  puzzleSolved = false;
-  routingChange = 0;
+  openingPrice = progress?.openingPrice ?? run.price;
+  room = progress ? {
+    run, file: cases[nextCaseIndex], notices: progress.notices, reviewed: new Set(progress.reviewed),
+    outcome: progress.outcome, routing: progress.routing,
+  } : createRoom(run);
+  puzzleSolved = progress?.puzzleSolved ?? false;
+  routingChange = progress?.routingChange ?? 0;
   const { department } = room.file;
-  const { media } = chapter;
   document.title = department + " · Maximizing Shareholder Value";
   const scene = get("department-scene");
   scene.classList.toggle("purchasing", chapter === purchasing);
@@ -517,18 +637,7 @@ function startChapter(index) {
   scene.classList.toggle("operations", chapter === operations);
   get("open-shift-board").hidden = !chapter.schedule;
   get("open-release-checklist").hidden = !chapter.release;
-  officeIdle.classList.remove("is-playing");
-  officeIdle.src = media.idle;
-  const entryVersion = media.entryVersion ? "?v=" + media.entryVersion : "";
-  entrance.poster = "media/" + media.entrance + ".jpg" + entryVersion;
-  entrance.src = "media/" + media.entrance + ".mp4" + entryVersion;
-  entrance.setAttribute("aria-label", "Entering the " + department + " office");
-  get("office-image").src = media.office;
-  get("office-image").alt = media.officeAlt;
-  get("records-image").src = media.records;
-  get("records-image").alt = media.recordsAlt;
   postItText.placeholder = chapter.notesPrompt;
-  setConversation(chapter.conversation);
   const canceledMaintenance = run.flags.has("maintenance-cut");
   if (chapter === purchasing) {
     get("aging-copy").textContent = room.file.sources[2].text;
@@ -538,6 +647,7 @@ function startChapter(index) {
     get("sla-copy").textContent = room.file.sources[2].text;
     get("dispatch-coverage").textContent = canceledMaintenance ? triage.uncovered : triage.covered;
     get("dispatch-notices").hidden = !room.notices.length;
+    get("dispatch-notice-list").replaceChildren();
     for (const notice of room.notices) {
       const item = document.createElement("li");
       item.textContent = notice.text;
@@ -561,47 +671,132 @@ function startChapter(index) {
   get("terminal-view").inert = false;
   get("enter").disabled = false;
   get("skip-entrance").hidden = true;
-  loadChapter();
+  loadChapter(progress);
+  if (progress) {
+    restoreChapterView(progress);
+    return;
+  }
   showView("entrance", "enter");
 }
 
-function saveCheckpoint(completedChapter = chapters.length - 1) {
-  if (!campaignRun) return;
+function restoreChapterView(progress) {
+  if (room.outcome) {
+    showView("terminal", "terminal-heading");
+    showCompletion(run.price - progress.decisionChange);
+    return;
+  }
+  if (chapter === serviceDesk && progress.detour && detour.restore(progress.detour, progress.view)) return;
+  switch (progress.view) {
+    case "orientation": showOrientation(); break;
+    case "entrance": showView("entrance", "enter"); break;
+    case "records": showView("records", "leave-records"); break;
+    case "terminal":
+      currentView = progress.terminalReturnView === "records" ? "records" : "office";
+      openTerminal();
+      break;
+    default: showView("office", "office-view");
+  }
+}
+
+function saveCheckpoint({ manual = false } = {}) {
+  if (!campaignRun || (!autosaveReady && !manual)) return;
+  const lateCampaign = inCampaign();
+  const chapterProgress = lateCampaign ? null : {
+    index: chapterIndex, view: currentView, openingPrice, decisionChange, puzzleSolved, routingChange, terminalReturnView,
+    followupAsked, decisionChoice: decisionForm.querySelector("input:checked")?.value,
+    routingChoice: chapter === serviceDesk ? routingForm.querySelector("input:checked")?.value : undefined,
+    reviewed: [...room.reviewed], notices: room.notices, outcome: room.outcome, routing: room.routing,
+    detour: chapter === serviceDesk ? detour.snapshot() : null,
+  };
   const snapshot = {
     run: packRun(run),
     records: campaignRecords,
     story: campaignState,
-    completedChapter,
+    completedChapter: lateCampaign ? chapters.length - 1 : chapterIndex - (room.outcome ? 0 : 1),
+    chapterProgress,
     notes: postItText.value,
   };
-  savedCheckpoint = JSON.parse(JSON.stringify(snapshot));
-  const written = writeSave(savedCheckpoint);
-  get("campaign-save-status").hidden = written;
+  const written = writeSave(snapshot, { playtest, manual });
+  if (manual) {
+    if (written) {
+      loadGame.disabled = false;
+      loadGame.hidden = false;
+      setMenuOpen(false);
+      menuToggle.focus({ preventScroll: true });
+    }
+    showSaveNotice(written ? "Game saved" : "Could not save game", !written);
+  } else {
+    if (!written && !autosaveFailed) showSaveNotice("Autosave unavailable", true);
+    autosaveFailed = !written;
+  }
+}
+
+function showSaveNotice(message, error) {
+  clearTimeout(saveNoticeTimeout);
+  saveStatus.toggleAttribute("data-error", error);
+  saveStatus.textContent = message;
+  saveNoticeTimeout = setTimeout(() => { saveStatus.textContent = ""; }, error ? 4500 : 2400);
 }
 
 function launchCampaign() {
   get("completion").hidden = true;
   showView("campaign", "campaign-panel");
-  const start = createCampaign({ run, records: campaignRecords, state: campaignState, save: saveCheckpoint });
+  const start = createCampaign({
+    run, records: campaignRecords, state: campaignState, save: saveCheckpoint, staticMode,
+    playDialogue: playCampaignDialogue,
+    setRoomHint(text) {
+      caseStatus.textContent = text;
+      caseStatus.hidden = !text || text === get("assignment").textContent;
+      campaignNotes.hidden = !text;
+    },
+  });
   start((department, title, assignment) => {
     document.title = department + " · Maximizing Shareholder Value";
     get("department-name").textContent = department;
     get("department-case").textContent = title;
     get("assignment").textContent = assignment;
     caseStatus.hidden = true;
+    updatePostIt();
   });
+  saveCheckpoint();
 }
 
 function seedCampaignTest() {
-  for (const [index] of chapters.entries()) {
+  const lastCase = campaignTestRoom ?? (hrTest ? "training" : chapters.at(-1).caseId);
+  const testCases = cases.slice(0, cases.findIndex(file => file.id === lastCase) + 1);
+  for (const [index, file] of testCases.entries()) {
     if (index) advance(run);
+    const openingPrice = run.price;
     const sample = index ? createRoom(run) : room;
+    if (file.id === campaignTestRoom && !boardroomTest) {
+      Object.assign(campaignState, {
+        stage: file.id, screen: "entrance", destination: "department",
+        room: { notices: sample.notices, openingPrice },
+        work: { reviewed: [], solved: false, report: null },
+      });
+      break;
+    }
     for (const source of sample.file.sources.keys()) readSource(sample, source, { chargeReview: false });
     if (sample.file.workflow === "triage") resolveTriage(sample, 0);
+    const before = run.price;
     sign(sample, 1);
     campaignRecords.push(signedCase(sample, index === 0 || index === 1));
+    if (index === chapters.length - 1) campaignState = beginInvestigation(campaignRecords);
+    const checkpoint = nextInvestigation[file.id];
+    if (checkpoint) recordDeparture(campaignState, campaignRecords, checkpoint);
+    if (hrTest && file.id === lastCase) {
+      Object.assign(campaignState, { stage: checkpoint, screen: "entrance", destination: "hr" });
+    }
+    if (boardroomTest && sample.final) {
+      Object.assign(campaignState, {
+        stage: file.id, screen: "entrance", destination: "vote",
+        room: { notices: sample.notices, openingPrice },
+        work: { reviewed: [...sample.reviewed], solved: true, report: {
+          option: sample.outcome, closing: run.price, change: run.price - before,
+        } },
+      });
+    }
   }
-  campaignState = beginInvestigation(campaignRecords);
   launchCampaign();
 }
 
@@ -675,6 +870,12 @@ playerMenu.addEventListener("keydown", event => {
   menuToggle.focus({ preventScroll: true });
 });
 fullscreenButton.hidden = !document.fullscreenEnabled;
+const playtestQuery = playtest ? "&playtest=1" : "";
+saveGame.hidden = !campaignRun;
+loadGame.disabled = !loadSave({ playtest, manual: true });
+loadGame.hidden = !campaignRun && loadGame.disabled;
+saveGame.addEventListener("click", () => saveCheckpoint({ manual: true }));
+loadGame.addEventListener("click", () => { location.search = "resume=manual" + playtestQuery; });
 fullscreenButton.addEventListener("click", async () => {
   fullscreenStatus.hidden = true;
   menuToggle.focus({ preventScroll: true });
@@ -696,9 +897,14 @@ get("enter").addEventListener("click", () => {
   get("enter").disabled = true;
   get("skip-entrance").hidden = false;
   get("skip-entrance").focus();
-  entrance.play().catch(enterOffice);
+  if (staticMode) {
+    skipStillEntrance = walkToDoor(get("entrance-still"), () => {
+      skipStillEntrance = undefined;
+      enterOffice();
+    });
+  } else entrance.play().catch(enterOffice);
 });
-get("skip-entrance").addEventListener("click", enterOffice);
+get("skip-entrance").addEventListener("click", () => (skipStillEntrance ?? enterOffice)());
 entrance.addEventListener("ended", enterOffice);
 entrance.addEventListener("error", () => {
   if (get("enter").disabled) enterOffice();
@@ -709,12 +915,27 @@ get("talk").addEventListener("click", () => {
   showView("conversation", "leave-conversation");
   playConversation();
 });
-get("leave-conversation").addEventListener("click", leaveConversation);
-followup.addEventListener("ended", () => {
-  if (currentView === "conversation" && !followup.hidden) leaveConversation();
+get("leave-conversation").addEventListener("click", () => leaveConversation());
+opening.addEventListener("ended", () => {
+  if (visibleView() === "conversation" && !opening.hidden && campaignConversation?.onEnded) {
+    leaveConversation(true);
+  }
 });
-get("conversation-view").addEventListener("consulted", () => review(0));
-get("conversation-view").addEventListener("followup-asked", updateCaseStatus);
+followup.addEventListener("ended", () => {
+  if (visibleView() === "conversation" && !followup.hidden) leaveConversation();
+});
+get("conversation-view").addEventListener("consulted", () => {
+  if (campaignConversation) campaignConversation.onConsulted?.();
+  else review(0);
+});
+get("conversation-view").addEventListener("followup-asked", () => {
+  if (campaignConversation) {
+    campaignConversation.onFollowup();
+    return;
+  }
+  updateCaseStatus();
+  saveCheckpoint();
+});
 for (const button of document.querySelectorAll("[data-terminal]")) {
   button.addEventListener("click", openTerminal);
 }
@@ -730,6 +951,7 @@ for (const button of paperHotspots) {
 }
 for (const button of postItButtons) {
   button.addEventListener("click", () => {
+    if (button === campaignNotes) setMenuOpen(false);
     postItOpen = button.dataset.postIt === "open" || !postItOpen;
     updatePostIt();
     if (postItOpen) postItText.focus({ preventScroll: true });
@@ -768,6 +990,7 @@ coverageForm.addEventListener("submit", event => {
   }
   puzzleSolved = true;
   closeCoveragePicker();
+  saveCheckpoint();
 });
 decisionForm.addEventListener("change", event => {
   updateDecision();
@@ -776,10 +999,12 @@ decisionForm.addEventListener("change", event => {
     else if (chapter.release) openStation("release-checklist");
     else openCoveragePicker();
   } else updateCaseStatus();
+  saveCheckpoint();
 });
 routingForm.addEventListener("change", () => {
   if (!routingRequirements().length && routingForm.querySelector("input:checked:not(:disabled)") && detour.interrupt()) return;
   updateRouting();
+  saveCheckpoint();
 });
 routingForm.addEventListener("submit", event => {
   event.preventDefault();
@@ -790,6 +1015,7 @@ routingForm.addEventListener("submit", event => {
   updateDecision();
   updateCaseStatus();
   get("terminal-heading").focus({ preventScroll: true });
+  saveCheckpoint();
 });
 decisionForm.addEventListener("submit", event => {
   event.preventDefault();
@@ -803,7 +1029,6 @@ decisionForm.addEventListener("submit", event => {
       room.outcome.flag === "desk-budget" && dispatchRecordsRead());
     campaignRecords.push(signedCase(room, advanced));
     if (chapter === operations) campaignState = beginInvestigation(campaignRecords);
-    saveCheckpoint(chapterIndex);
   }
   showCompletion(previousPrice);
 });
@@ -813,20 +1038,15 @@ get("next-department").addEventListener("click", () => {
   else if (campaignState) launchCampaign();
 });
 get("restart").addEventListener("click", () => {
-  if (route.has("resume")) location.search = "orientation=1";
+  if (campaignRun) location.search = "orientation=1" + playtestQuery + (staticMode ? "&presentation=static" : "");
   else location.reload();
 });
-postItText.addEventListener("input", () => {
-  if (campaignState) saveCheckpoint();
-  else if (savedCheckpoint) {
-    savedCheckpoint.notes = postItText.value;
-    writeSave(savedCheckpoint);
-  }
-});
+postItText.addEventListener("input", () => saveCheckpoint());
 
 if (resumed) {
   postItText.value = resumed.notes ?? "";
-  if (campaignState) launchCampaign();
+  if (resumed.chapterProgress) startChapter(resumed.chapterProgress.index, resumed.chapterProgress);
+  else if (campaignState) launchCampaign();
   else startChapter(resumed.completedChapter + 1);
 } else if (campaignTest) {
   seedCampaignTest();
@@ -840,9 +1060,6 @@ if (resumed) {
   }
 } else {
   loadChapter();
-  if (startsWithOrientation) {
-    get("restart").textContent = "Restart orientation";
-    showView("orientation", "skip-orientation");
-    playOrientation();
-  }
+  if (campaignRun) showOrientation();
 }
+autosaveReady = true;

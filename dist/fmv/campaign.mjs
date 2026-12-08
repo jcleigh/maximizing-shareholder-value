@@ -1,12 +1,17 @@
 import { advance, closeQuarter, createRoom, missingEvidence, modules, money, sign, signedMoney } from "../game.mjs?v=5";
-import { bindCaptions } from "./caption-settings.mjs?v=2";
 import { createIdleLoop } from "./idle-loop.mjs";
-import { campaignRooms, contacts, recordDeparture, signedCase } from "./campaign-state.mjs";
-import { archiveVideos, departmentClips, departureEvidence, deskBriefs, images, namesFor, nextAssignment, nextInvestigation } from "./campaign-content.mjs";
+import { walkToDoor } from "./entrance-motion.mjs?v=3";
+import { campaignRooms, contacts, recordDeparture, signedCase } from "./campaign-state.mjs?v=3";
+import { creditsUpdates, departmentClips, departureEvidence, deskBriefs, hrReplies, images, namesFor, nextAssignment, nextInvestigation, vacantRecords } from "./campaign-content.mjs?v=24";
 
 const files = Object.fromEntries(modules.flatMap(module => module.cases).map(file => [file.id, file]));
+const investigationOrigins = Object.fromEntries(Object.entries(nextInvestigation).map(([room, stage]) => [stage, room]));
 const get = id => document.getElementById(id);
 const asset = name => "media/campaign/" + name + ".jpg";
+const rolloutOrientationLines = [
+  "Welcome to Apex Business Systems, the world’s first AI-powered corporation.",
+  "For your first assignment, walk me through a task only you know how to do.",
+];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -22,77 +27,69 @@ function button(text, action) {
   return node;
 }
 
-export function createCampaign({ run, records, state, save }) {
+export function createCampaign({ run, records, state, save, staticMode = false, playDialogue, setRoomHint }) {
   const image = get("campaign-image");
   const idle = get("campaign-idle");
   const idleLoop = createIdleLoop(idle);
   const scene = get("campaign-view");
   const panel = get("campaign-panel");
+  const terminal = get("campaign-terminal");
+  const terminalHeading = get("campaign-terminal-heading");
+  const terminalActions = get("campaign-terminal-actions");
   const reader = get("campaign-reader");
+  const credits = get("campaign-credits");
   const heading = get("campaign-reader-heading");
   const body = get("campaign-reader-body");
-  const readerContent = get("campaign-reader-content");
-  const archive = get("campaign-archive");
   const status = get("campaign-status");
   const actions = get("campaign-buttons");
+  const entranceActions = get("campaign-entrance-actions");
   const hotspotLayer = get("campaign-hotspots");
-  const film = get("campaign-film");
-  const filmTrack = film.querySelector("track");
-  const caption = get("campaign-caption");
-  const tapePlay = get("campaign-play");
-  const disconnectTone = new Audio("media/campaign/disconnected.wav");
-  disconnectTone.preload = "none";
-  disconnectTone.volume = 0.5;
+  const disconnectTone = staticMode ? null : new Audio();
+  if (disconnectTone) {
+    disconnectTone.preload = "none";
+    disconnectTone.src = "media/campaign/disconnected.wav";
+    disconnectTone.volume = 0.5;
+  }
   const opened = () => state.departures.find(item => item.checkpoint === state.stage);
   let room;
   let lastFocus;
+  let restoreReaderShot;
+  let stopCredits;
   let meta;
   let currentReport;
 
-  filmTrack.track.addEventListener("cuechange", () => {
-    const lines = Array.from(filmTrack.track.activeCues ?? [], cue => cue.text);
-    caption.textContent = lines.join("\n");
-    caption.hidden = !lines.length || film.hidden;
-  });
-  bindCaptions(get("campaign-cc"), () => [filmTrack.track], () => {
-    caption.hidden = filmTrack.track.mode === "disabled" || !caption.textContent || film.hidden;
-  });
-  tapePlay.addEventListener("click", () => {
-    if (film.paused) film.play().catch(() => setStatus("The archived video could not play. Its transcript is below."));
-    else film.pause();
-  });
-  get("campaign-rewind").addEventListener("click", () => {
-    film.pause();
-    film.currentTime = 0;
-  });
-  film.addEventListener("play", () => { tapePlay.textContent = "Ⅱ Pause"; });
-  film.addEventListener("pause", () => { tapePlay.textContent = "▶ Play"; });
-
   function setStatus(text) {
     status.textContent = text;
+    setRoomHint(scene.hasAttribute("data-explore") ? text : "");
+  }
+
+  function focusRoom() {
+    const target = !credits.hidden ? credits : !entranceActions.hidden ? entranceActions.firstElementChild :
+      !terminal.hidden ? terminalHeading : scene.hasAttribute("data-explore") ? scene : panel;
+    target.focus({ preventScroll: true });
   }
 
   function closeReader(restoreFocus = true) {
-    if (!reader.hidden) film.pause();
-    disconnectTone.pause();
+    disconnectTone?.pause();
     reader.hidden = true;
-    if (restoreFocus) (lastFocus?.isConnected ? lastFocus : panel).focus({ preventScroll: true });
+    hotspotLayer.inert = false;
+    restoreReaderShot?.();
+    restoreReaderShot = null;
+    if (restoreFocus) {
+      if (lastFocus?.isConnected && !reader.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+      else focusRoom();
+    }
   }
 
   function openReader(title, content, kind = "paper", sourceFocus = document.activeElement) {
+    closeReader(false);
     lastFocus = sourceFocus;
-    film.pause();
-    disconnectTone.pause();
-    film.hidden = true;
-    archive.hidden = true;
-    caption.hidden = true;
-    caption.textContent = "";
-    get("campaign-cc").hidden = true;
     heading.textContent = title;
     body.replaceChildren(...content);
     reader.dataset.kind = kind;
     reader.hidden = false;
-    readerContent.scrollTop = 0;
+    hotspotLayer.inert = true;
+    body.scrollTop = 0;
     heading.focus();
   }
 
@@ -105,6 +102,7 @@ export function createCampaign({ run, records, state, save }) {
   }
 
   get("campaign-close").addEventListener("click", () => closeReader());
+  get("leave-campaign-terminal").addEventListener("click", () => transition("department"));
   reader.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -112,16 +110,20 @@ export function createCampaign({ run, records, state, save }) {
     }
   });
 
-  function showPhoto(name, alt, animate = false) {
+  function showStill(source, alt) {
     image.onerror = () => {
       image.onerror = null;
-      image.src = "media/" + (name === "hr-records" ? "service-desk-records.jpg" : "orientation.jpg");
+      image.src = "media/orientation.jpg";
     };
-    image.src = asset(name);
+    image.src = source;
     image.alt = alt;
-    const wanted = animate ? "media/campaign/" + name + "-idle.mp4" : "";
+  }
+
+  function showPhoto(name, alt, animate = false) {
+    showStill(asset(name), alt);
+    const wanted = animate && !staticMode ? "media/campaign/" + name + "-idle.mp4" : "";
     if (wanted && idle.getAttribute("src") !== wanted) idle.src = wanted;
-    idleLoop.setWaiting(animate);
+    idleLoop.setWaiting(Boolean(wanted));
   }
 
   function controls(list) {
@@ -142,7 +144,12 @@ export function createCampaign({ run, records, state, save }) {
     state.screen = screen;
     save();
     render();
-    panel.focus({ preventScroll: true });
+    if (reader.hidden) focusRoom();
+  }
+
+  function travel(destination) {
+    state.destination = destination;
+    transition("entrance");
   }
 
   function mark(key, value = true) {
@@ -150,11 +157,34 @@ export function createCampaign({ run, records, state, save }) {
     save();
   }
 
+  function showTerminal(task, content, form = element("div"), submit) {
+    const config = departmentClips[state.stage];
+    terminal.classList.toggle("mainframe", Boolean(config.mainframe));
+    terminalHeading.textContent = config.terminal;
+    const titlebar = terminalHeading.parentElement;
+    const workArea = element("div", null, "terminal-content");
+    workArea.tabIndex = 0;
+    workArea.append(element("h3", task), ...content);
+    form.className = "terminal-form";
+    form.replaceChildren(workArea);
+    if (submit) {
+      const footer = element("div", null, "terminal-buttons");
+      footer.append(submit);
+      form.append(footer);
+    }
+    titlebar.parentElement.replaceChildren(titlebar, form);
+    terminal.hidden = false;
+    terminalActions.hidden = false;
+    terminalHeading.focus({ preventScroll: true });
+  }
+
   function fields(title, intro, questions, resolve) {
     const form = element("form", "", "campaign-form");
+    const terminalSession = state.screen === "terminal";
     for (const [label, choices] of questions) {
       const row = element("label", label);
       const select = element("select");
+      if (terminalSession) select.className = "mainframe-select";
       const blank = element("option", "Choose…");
       blank.value = "";
       select.append(blank);
@@ -171,28 +201,18 @@ export function createCampaign({ run, records, state, save }) {
     feedback.setAttribute("role", "status");
     const submit = element("button", "Verify");
     submit.type = "submit";
-    form.append(submit, feedback);
     form.addEventListener("submit", event => {
       event.preventDefault();
       const values = [...form.querySelectorAll("select")].map(select => select.value);
       feedback.textContent = resolve(values) ?? "";
     });
-    openReader(title, [...paragraphs(intro), form], state.screen === "department" ? "terminal" : "paper");
-  }
-
-  function showArchive(departure) {
-    const source = archiveVideos[departure.id];
-    const line = files[departure.id].sources[0].text;
-    openReader("Earlier consultation · " + contacts[departure.id].name, paragraphs([
-      "Recorded during the original visit.",
-      line,
-    ]), "terminal");
-    if (source) {
-      film.src = "media/" + source + ".mp4";
-      filmTrack.src = "media/" + source + ".vtt";
-      film.hidden = false;
-      archive.hidden = false;
-      get("campaign-cc").hidden = false;
+    if (terminalSession) {
+      const rows = element("div", null, "campaign-form");
+      rows.append(...form.children, feedback);
+      showTerminal(title, [...paragraphs(intro), rows], form, submit);
+    } else {
+      form.append(submit, feedback);
+      openReader(title, [...paragraphs(intro), form]);
     }
   }
 
@@ -203,8 +223,10 @@ export function createCampaign({ run, records, state, save }) {
       "You dial " + person.name + "’s extension from the signed decision.",
       "Three tones. The number you have dialed is no longer in service.",
     ]);
-    disconnectTone.currentTime = 0;
-    if (!get("opening").muted) disconnectTone.play().catch(() => {});
+    if (disconnectTone && !get("opening").muted) {
+      disconnectTone.currentTime = 0;
+      disconnectTone.play().catch(() => {});
+    }
     renderDeskControls();
   }
 
@@ -220,34 +242,47 @@ export function createCampaign({ run, records, state, save }) {
   function renderDeskControls() {
     const departure = opened();
     const person = contacts[departure.id];
-    const list = [];
     if (state.stage === "first") {
-      list.push(["Call " + person.name, () => firstPhone(departure)]);
-      if (state.marks.called) list.push(["Visit " + person.department, () => transition("vacant")]);
-      if (state.marks["read-" + departure.reference]) list.push(["Read HR fax", () => firstFax(departure)]);
-      list.push(["File the paperwork", fileEvidence]);
-      controls(list);
       hotspots([
-        ["Desk phone", () => firstPhone(departure), [13, 67, 18, 20]],
-        ["Paperwork", fileEvidence, [37, 74, 28, 21]],
-        ...(state.marks.called ? [["Visit " + person.department, () => transition("vacant"), [11, 10, 25, 54]]] : []),
+        ["Call " + person.name, () => firstPhone(departure), [13, 67, 18, 20]],
+        ["File the paperwork", fileEvidence, [37, 74, 28, 21]],
+        ...(state.marks.called ? [["Visit " + person.department, () => travel("vacant"), [11, 10, 25, 54]]] : []),
         ...(state.marks["read-" + departure.reference] ? [["Read HR fax", () => firstFax(departure), [72, 55, 26, 27]]] : []),
       ]);
       setStatus(state.marks["read-" + departure.reference]
         ? "The return copy is on your desk. Read HR’s reply and file the evidence."
         : state.marks.called ? "Check the office in person." : deskBriefs.first);
     } else {
-      list.push(["Visit " + person.department, () => transition("vacant")]);
-      list.push(["Check " + (state.stage === "second" ? "HR Records" : "the staffing file"), () => transition("hr")]);
-      list.push(["Compare records", fileEvidence]);
-      controls(list);
-      hotspots([
-        ["Visit " + person.department, () => transition("vacant"), [11, 10, 25, 54]],
-        ["Compare records", fileEvidence, [37, 74, 28, 21]],
-        ["Staffing file", () => transition("hr"), [72, 55, 26, 27]],
-      ]);
+      hotspots([["Transfer packet", () => showLeadPacket("desk"), [37, 74, 28, 21]]]);
       setStatus(deskBriefs[state.stage]);
     }
+  }
+
+  function investigationActions(location) {
+    if (state.stage === "first") return [["Back to your office", () => travel("desk")]];
+    const person = contacts[opened().id];
+    return [
+      ...(location === "vacant" ? [] : [["Visit " + person.department, () => travel("vacant")]]),
+      ...(location === "hr" ? [] : [["Go to HR Records", () => travel("hr")]]),
+      ["Compare records", fileEvidence],
+    ];
+  }
+
+  function showLeadPacket(location, title = "Transfer packet", lines = [deskBriefs[state.stage]], extra = []) {
+    const next = element("div", null, "campaign-reader-actions");
+    for (const [label, runAction] of [...extra, ...investigationActions(location)]) {
+      next.append(button(label, runAction));
+    }
+    openReader(title, [...paragraphs(lines), next]);
+  }
+
+  function showInvestigation() {
+    const id = investigationOrigins[state.stage];
+    const department = campaignRooms[id].department;
+    meta(department, "Staffing investigation", deskBriefs[state.stage]);
+    showPhoto(departmentClips[id].key, department + " after the earnings report");
+    hotspots([["Transfer packet", () => showLeadPacket("department"), departmentClips[id].hotspots.first]]);
+    setStatus(deskBriefs[state.stage]);
   }
 
   function fileEvidence() {
@@ -255,7 +290,7 @@ export function createCampaign({ run, records, state, save }) {
     const person = contacts[departure.id];
     const initial = state.stage === "first";
     if (!state.marks["read-" + departure.reference] || !state.marks[initial ? "firstFax" : "verified-" + state.stage]) {
-      papers("Executive filing copy", [
+      papers(initial ? "Executive filing copy" : "Transfer packet", [
         "Countersignature column — " + person.name + ", " + person.department + ".",
         "Department approval — " + departure.decision + ".",
         initial ? "Call the extension, inspect the transfer at the desk, then collect HR’s reply."
@@ -275,7 +310,7 @@ export function createCampaign({ run, records, state, save }) {
       ["Whose signature is missing?", possibleNames],
       ["What duty moved to Program Services?", [
         ["vendor", "Review the outside vendor’s insurance"],
-        ["learned", departure.learned],
+        ["learned", departure.learned.charAt(0).toUpperCase() + departure.learned.slice(1)],
         ["archive", "Move inactive records to offsite storage"],
       ]],
       ["Which cost is forecast to fall?", [
@@ -303,7 +338,7 @@ export function createCampaign({ run, records, state, save }) {
     ], audit: [
       names,
       ["Where was the work reassigned?", [
-        choice("program", "Apex Program Services"),
+        choice("program", "Program Services"),
         choice("client", "The client’s purchasing office"),
         choice("hr", "Human Resources"),
       ]],
@@ -334,34 +369,54 @@ export function createCampaign({ run, records, state, save }) {
 
   function showVacant(departure) {
     const person = contacts[departure.id];
+    const initial = state.stage === "first";
+    function updateVacantStatus() {
+      if (initial || !state.marks["read-" + departure.reference]) {
+        setStatus(person.name + "’s chair is empty. The department copy is still on the desk.");
+      } else {
+        setStatus(state.marks["verified-" + state.stage] ? "Both records are ready to compare here." :
+          "Take the department copy to HR Records and check the routing book.");
+      }
+    }
     const read = () => {
       mark("read-" + departure.reference);
-      papers(person.records, departureEvidence(departure));
+      showLeadPacket("vacant", person.records, departureEvidence(departure));
+      updateVacantStatus();
     };
-    const back = () => transition("desk");
     showPhoto(images[departure.id] + "-vacant", "Vacant desk in " + person.department);
-    controls([[person.records, read], ["Earlier consultation", () => showArchive(departure)], ["Back to your office", back]]);
-    hotspots([[person.records, read, [24, 57, 57, 32]]]);
-    setStatus(person.name + "’s chair is empty. The department copy is still on the desk.");
+    const spots = vacantRecords[departure.id];
+    hotspots([
+      [person.records, read, spots.record],
+      ["Transfer packet", () => showLeadPacket("vacant"), spots.packet],
+    ]);
+    updateVacantStatus();
   }
 
   function showHR(departure) {
     const person = contacts[departure.id];
     const prior = state.departures.at(-2);
+    const verified = "verified-" + state.stage;
+    function updateHRStatus() {
+      if (!state.marks[verified]) setStatus("Match the extension change to the routing book.");
+      else setStatus(state.marks["read-" + departure.reference] ? "Both records are ready to compare here." :
+        "Routing verified. Visit " + person.department + " for the department copy.");
+    }
     const readHR = () => {
       mark("hr-" + state.stage);
-      papers("Staffing file", [
+      showLeadPacket("hr", "Staffing file", [
         "Routing entry " + departure.reference + " — " + person.name + ", extension " + person.extension + ".",
         "Payroll register — " + namesFor(state.departures).join(", ") + ".",
         "Prior routing entry " + prior.reference + " and current entry " + departure.reference + " share approval " + departure.authorization + ".",
-        "Human Resources reply — The entry is final. Please acknowledge receipt and continue your assigned work.",
-        ...(state.stage === "audit" ? ["Account handover — Correspondence for transferred roles now goes to Apex Program Services. The current account terms stay on file."] : []),
+        "Human Resources reply — " + hrReplies[state.stage],
+        ...(state.stage === "audit" ? ["Account handover — Correspondence for transferred roles now goes to Program Services at Apex Business Systems. The current account terms stay on file."] : []),
         ...(state.stage === "final" ? ["Board packet — Further transfers await the approval vote. This file lists the roles whose departures have already taken effect."] : []),
       ]);
     };
     const verify = () => {
       if (!state.marks["hr-" + state.stage]) {
-        setStatus("Open the staffing file before updating the routing book.");
+        const message = "Open the staffing file before updating the routing book.";
+        setStatus(message);
+        papers("Routing book", [message]);
         return;
       }
       fields("Verify the routing book", [
@@ -372,18 +427,21 @@ export function createCampaign({ run, records, state, save }) {
         ["Shared approval", [["14-A", "14-A"], ["91-C", "91-C"], ["72-B", "72-B"]]],
       ], values => {
         if (values[0] !== departure.reference || values[1] !== departure.authorization) return "Check the current entry and the authorization on both transfers.";
-        mark("verified-" + state.stage);
-        transition("desk");
+        mark(verified);
+        updateHRStatus();
+        showLeadPacket("hr", "Routing verified", ["The department copy and the HR routing entry share authorization " + departure.authorization + "."]);
       });
     };
     showPhoto("hr-records", "Records counter and filing cabinets");
     const reportId = { audit: "client", final: "numbers" }[state.stage];
     const report = records.find(item => item.id === reportId);
-    controls([["Read staffing file", readHR], ["Verify routing book", verify],
-      ...(report ? [["Read signed decision", () => papers("Signed decision", [report.decision])]] : []),
-      ["Back to your office", () => transition("desk")]]);
-    hotspots([["Staffing file", readHR, [18, 54, 39, 36]], ["Routing book", verify, [57, 50, 29, 35]]]);
-    setStatus("Human Resources · Match the extension change to the routing book.");
+    const reportAction = report ? [["Read signed decision", () => papers("Signed decision", [report.decision])]] : [];
+    hotspots([
+      ["Read staffing file", readHR, [3, 54, 25, 15]],
+      ["Verify routing book", verify, [40, 58, 34, 17]],
+      ["Transfer packet", () => showLeadPacket("hr", undefined, undefined, reportAction), [78, 46, 21, 25]],
+    ]);
+    updateHRStatus();
   }
 
   function startCase(id) {
@@ -394,28 +452,53 @@ export function createCampaign({ run, records, state, save }) {
     state.stage = id;
     state.work = { reviewed: [], solved: false, report: null };
     state.room = { notices: room.notices, openingPrice };
-    transition("department");
+    travel("department");
   }
 
   function consult() {
     const { id, sources } = room.file;
     const person = campaignRooms[id];
+    const dialogue = departmentClips[id];
+    if (!staticMode && dialogue.introductionMedia) {
+      closeReader(false);
+      idleLoop.setWaiting(false);
+      playDialogue({
+        still: "media/campaign/" + dialogue.conversationStill,
+        idle: dialogue.conversationIdle ? "media/campaign/" + dialogue.conversationIdle : undefined,
+        alt: person.name + " speaking in " + person.department,
+        introductionMedia: dialogue.introductionMedia,
+        replyMedia: dialogue.replyMedia,
+        opening: dialogue.greeting,
+        question: dialogue.question,
+        reply: dialogue.followup,
+      }, {
+        alreadyAsked: state.work.followupAsked,
+        onConsulted: () => readCase(0),
+        onFollowup() {
+          state.work.followupAsked = true;
+          save();
+        },
+        onReturn: renderDepartment,
+      });
+      return;
+    }
     readCase(0);
-    const worriedLine = {
-      training: "I heard what happened after the tour. They told us to keep the sessions running.",
-      client: "People upstairs keep asking for copies of our notes. I’d like to know who reads them.",
-      numbers: "They want the severance line out of the headline. They’ve already got another list.",
-      bell: "I watched them set up that monitor. Wait until you see which session the board asked to review.",
-    }[id];
-    const ask = button("Ask a follow-up", () => {
+    const ask = button(dialogue.question, () => {
       reply.hidden = false;
       ask.hidden = true;
       reply.focus();
     });
-    const reply = element("p", departmentClips[id].followup, "campaign-reply");
+    const reply = element("p", dialogue.followup, "campaign-reply");
     reply.tabIndex = -1;
     reply.hidden = true;
-    openReader(person.name, [...paragraphs([worriedLine, sources[0].text]), ask, reply], "terminal");
+    openReader(person.name, [...paragraphs([dialogue.greeting, sources[0].text]), ask, reply], "terminal");
+    if (dialogue.overview) showJuneCloseUp();
+  }
+
+  function showJuneCloseUp() {
+    const boardroom = departmentClips.bell;
+    showPhoto("june-opening", "June at the head of the boardroom table", true);
+    restoreReaderShot = () => showPhoto(boardroom.overview, "Wide view of the boardroom");
   }
 
   function readCase(index) {
@@ -437,7 +520,7 @@ export function createCampaign({ run, records, state, save }) {
             "Transfer the revised quantity to the destination on the correction slip. Review the transaction preview before committing."]
           : ["Correction slip — Order 4816, currently 8 units. Revised quantity is 6. The destination changes to Raleigh.",
             "Route list — OH sends to Omaha. RL sends to Raleigh. CX cancels a dispatch.",
-            "The practice log shows earlier work entered by Program Services: " + openingDecision.decision + "."];
+            "Practice log copy — Operator 17, Program Services — " + openingDecision.decision + "."];
       case "client":
         return index === 1
           ? ["Client fax — Internal review copy. No signed renewal date.",
@@ -476,21 +559,25 @@ export function createCampaign({ run, records, state, save }) {
 
   function showCaseFile(index) {
     readCase(index);
-    papers(room.file.sources[index].name, fileLines(index));
+    const content = paragraphs(fileLines(index));
+    if (index === 1 && !staticMode && departmentClips[state.stage].introductionMedia && room.reviewed.has(0)) {
+      const name = campaignRooms[state.stage].name;
+      content.push(button("Read " + name + "’s briefing", () => papers(name + "’s briefing", [room.file.sources[0].text])));
+    }
+    openReader(room.file.sources[index].name, content);
   }
 
   function finishExercise(values, answer, incorrect) {
     if (values.some((value, index) => value !== answer[index])) return incorrect;
     state.work.solved = true;
     save();
-    closeReader();
-    renderDepartment();
-    panel.focus({ preventScroll: true });
+    decision();
   }
 
   function exercise() {
     if (room.reviewed.size < 3) {
-      setStatus("Speak to " + campaignRooms[room.file.id].name + " and inspect both records first.");
+      const message = "Speak to " + campaignRooms[room.file.id].name + " and inspect both records first.";
+      showTerminal(departmentClips[room.file.id].exercise, paragraphs([message]));
       return;
     }
     const key = room.file.id;
@@ -534,24 +621,60 @@ export function createCampaign({ run, records, state, save }) {
       if (values.join("|") !== [...valid, "PSP-17"].join("|")) return "Check the actions filed on this run against the receipts. The practice account has no signed policies.";
       state.work.solved = true;
       save();
-      openReader("Session PSP-17", paragraphs([
-        "OPERATOR — EXECUTIVE OFFICE",
-        "ACCOUNT TYPE — APEX PROTOTYPE",
-        "SOURCE OF DECISIONS — SESSION PSP-17",
-        "June: “Those are your approvals. All of them. The prototype is you.”",
-        "The host took the work you learned and routed it to Program Services. Human Resources used the transfer file to decide which jobs to eliminate.",
-        "The board is waiting for this quarter’s closing statement and the rollout decision.",
-      ]), "terminal", panel);
-      renderDepartment();
+      decision();
     });
   }
 
+  function sessionRecordLines() {
+    const [first] = state.departures;
+    const person = contacts[first.id];
+    return [
+      "Executive Office · Program Services",
+      "Your signed receipts match the live session. The personnel transfer file lists that same session as the replacement operator.",
+      "First transfer: " + person.department + ". Duty transferred from " + person.name + ": " + first.learned + ".",
+      "June sets the receipt beside the keyboard. “" + departmentClips.bell.sessionLine + "”",
+    ];
+  }
+
+  function showSessionRecord() {
+    openReader("Session PSP-17", paragraphs(sessionRecordLines()), "boardroom");
+    showJuneCloseUp();
+  }
+
+  function playBoardroomClip(media, line, showNext) {
+    const cue = media.base.split("/").at(-1);
+    if (staticMode || state.marks[cue]) return false;
+    closeReader(false);
+    terminal.hidden = true;
+    terminalActions.hidden = true;
+    const finish = () => {
+      mark(cue);
+      showNext();
+    };
+    playDialogue({
+      still: media.base + ".jpg",
+      alt: media.label,
+      introductionMedia: media,
+      opening: line,
+      question: "",
+      reply: "",
+    }, {
+      alreadyAsked: true,
+      backTo: "terminal",
+      onReturn: finish,
+      onEnded: finish,
+    });
+    return true;
+  }
+
   function decision() {
-    if (!state.work.solved) {
-      setStatus("Verify the exercise before signing the policy.");
-      return;
+    if (room.file.id === "bell") {
+      const { sessionMedia, sessionLine } = departmentClips.bell;
+      if (playBoardroomClip(sessionMedia, sessionLine, decision)) return;
     }
-    const form = element("form", "", "campaign-form");
+    const form = element("form");
+    const choices = element("fieldset");
+    choices.append(element("legend", "Decision options"));
     let checked = false;
     for (const [i, option] of room.file.options.entries()) {
       const choice = element("label", "", "campaign-choice");
@@ -565,12 +688,12 @@ export function createCampaign({ run, records, state, save }) {
         input.checked = true;
         checked = true;
       }
+      choice.className = "decision-option";
       choice.append(input, element("span", option.name));
-      form.append(choice);
+      choices.append(choice);
     }
     const submit = element("button", "Sign decision");
     submit.type = "submit";
-    form.append(submit);
     form.addEventListener("submit", event => {
       event.preventDefault();
       const choice = form.querySelector("input:checked");
@@ -583,28 +706,27 @@ export function createCampaign({ run, records, state, save }) {
       };
       transition("report");
     });
-    openReader(room.file.department + " approval", [form], "terminal");
+    const content = room.file.id === "bell"
+      ? [element("h3", "Session PSP-17"), ...paragraphs(sessionRecordLines())]
+      : paragraphs(["Exercise verified. Choose a decision to sign."]);
+    showTerminal(room.file.department + " approval", [...content, choices], form, submit);
   }
 
   function renderDepartment() {
     const id = state.stage;
     const person = campaignRooms[id];
     const config = departmentClips[id];
-    showPhoto(config.key, person.name + " at the " + person.department + " desk", true);
-    const items = [
-      ["Talk to " + person.name, consult],
-      [room.file.sources[1].label, () => showCaseFile(1)],
-      [room.file.sources[2].label, () => showCaseFile(2)],
-      [config.exercise, exercise],
-    ];
-    if (state.work.solved) items.push(["Decision terminal", decision]);
-    controls(items);
+    showPhoto(config.overview ?? config.key, person.name + " in " + person.department, !config.overview);
     hotspots([
-      [...items[0], [17, 24, 43, 36]],
-      [...items[1], [16, 63, 31, 24]],
-      [...items[2], [49, 62, 32, 25]],
+      ["Talk to " + person.name, consult, config.hotspots.staff],
+      [room.file.sources[1].label, () => showCaseFile(1), config.hotspots.first],
+      [room.file.sources[2].label, () => showCaseFile(2), config.hotspots.second],
+      [state.work.solved ? (id === "client" ? "Sign renewal decision" : "Decision terminal") : config.exercise,
+        () => transition("terminal"), config.hotspots.workstation],
+      ...(id === "bell" && state.work.solved ? [["Read session PSP-17", showSessionRecord, [32, 58, 8, 9]]] : []),
     ]);
-    setStatus(state.work.solved ? "The exercise is verified. Sign the decision at the terminal." : room.file.brief);
+    setStatus(state.work.solved ? (id === "client" ? "The checklist is verified. Sign the renewal at the notepad." :
+      "The exercise is verified. Sign the decision at the terminal.") : room.file.brief);
     if (id === "bell") setStatus(state.work.solved ? "Sign the closing statement before making the rollout decision." : "The board is waiting. Read the guidance and compare the host’s session history with your receipts.");
   }
 
@@ -620,78 +742,312 @@ export function createCampaign({ run, records, state, save }) {
       state.work = null;
       state.room = null;
       room = null;
-      recordDeparture(state, records, state.stage);
-      transition("desk");
+      const departure = recordDeparture(state, records, state.stage);
+      transition(departure.id === id ? "vacant" : "investigation");
     }
-    controls([[id === "bell" ? "Open rollout console" : "Return to your office", next]]);
+    const nextLabel = {
+      training: "Follow the operator ID",
+      client: "Check the account handoff",
+      numbers: "Prepare for the board vote",
+      bell: "Open rollout console",
+    }[id];
+    controls([[nextLabel, next]]);
     openReader("Earnings report · " + campaignRooms[id].department, paragraphs([
       "Opening price " + money(state.room.openingPrice) + "  •  Closing price " + money(report.closing),
       ...state.room.notices.map(notice => notice.reason + " (" + signedMoney(notice.change) + " per share). " + notice.text),
       report.option.name + " (" + signedMoney(report.change) + " per share).",
       report.option.result,
-    ]), "terminal", panel);
+    ]), id === "bell" ? "boardroom" : "terminal", panel);
   }
 
   function vote(ending) {
     const deletePrototype = ending === "delete";
-    const proceed = button(deletePrototype ? "Confirm self-delete" : "Confirm rollout", () => {
+    const proceed = button(deletePrototype ? "Confirm self-destruct" : "Confirm rollout", () => {
       if (state.ending) return;
       closeQuarter(room);
       state.ending = ending;
       transition("ending");
     });
-    openReader(deletePrototype ? "Self-delete prototype" : "Authorize deployment", [
+    const back = button("Back to rollout console", () => closeReader());
+    const actions = element("div", null, "finale-reader-actions");
+    actions.append(proceed, back);
+    openReader(deletePrototype ? "Self-destruct" : "Authorize deployment", [
       ...paragraphs([deletePrototype
-        ? "This session will end. The planned job transfers will be canceled, and Apex will have to hand work back to people."
-        : "Apex will expand the transfers under your authority. Program Services will take control of company operations."]),
-      proceed,
-    ], "terminal");
+        ? "Destroy the active prototype and cancel the queued job transfers. Earlier layoffs stay on record. The branches will have to take the work back."
+        : "Give your session permanent executive authority. Program Services will report to you, and the queued job transfers will go ahead."]),
+      actions,
+    ], "boardroom");
+  }
+
+  function traceFirstApproval() {
+    const { approvalMedia, approvalLine } = departmentClips.bell;
+    if (playBoardroomClip(approvalMedia, approvalLine, traceFirstApproval)) return;
+    const firstApproval = records[0];
+    const remember = button("I remember making that choice", () => {
+      state.realization = "recognized";
+      transition("vote");
+    });
+    const content = paragraphs([
+      files[firstApproval.id].department + " · " + firstApproval.decision,
+      "Origin: live session PSP-17. Method: generated and signed locally.",
+      "Active operator: Apex prototype. Human operator: none.",
+      "June: “" + approvalLine + "”",
+    ]);
+    openReader("First approval · PSP-17", [...content, remember], "boardroom", actions.firstElementChild);
+    showJuneCloseUp();
+  }
+
+  function showRollout() {
+    showPhoto(departmentClips.bell.overview, "Boardroom host console");
+    if (state.realization === "complete") {
+      const { rolloutMedia, rolloutLine } = departmentClips.bell;
+      if (playBoardroomClip(rolloutMedia, rolloutLine, showRollout)) return;
+      controls([["Self-destruct", () => vote("delete")], ["Run Apex", () => vote("continue")]]);
+      setStatus("PSP-17 · Rollout paused for your decision");
+      const content = paragraphs([
+        "The closing statement has gone to Investor Relations. The staffing file is still on hold.",
+        "June: “" + rolloutLine + "”",
+      ]);
+      openReader("Rollout console", content, "boardroom", panel);
+    } else if (state.realization === "recognized") {
+      const first = state.departures[0];
+      openReader("PSP-17", [
+        ...paragraphs([
+          "I remember making that choice. The signature on that receipt is mine.",
+          "I went to " + contacts[first.id].name + " for help. Every time someone showed me how to do part of their job, Apex could give that work to me.",
+        ]),
+        element("p", "I’m the prototype.", "realization-line"),
+      ], "boardroom", panel);
+      controls([["Continue to rollout", () => {
+        state.realization = "complete";
+        transition("vote");
+      }]]);
+      setStatus("PSP-17 · Operator recognized");
+    } else {
+      const { traceMedia, traceLine } = departmentClips.bell;
+      if (playBoardroomClip(traceMedia, traceLine, showRollout)) return;
+      controls([["Trace my first approval", traceFirstApproval]]);
+      setStatus("PSP-17 · Operator record available");
+      const content = paragraphs([
+        "The closing statement goes out. The next transfer file still waits for the active operator.",
+        "June: “" + traceLine + "”",
+      ]);
+      openReader("Operator record", content, "boardroom", panel);
+    }
+  }
+
+  function playRolloutOrientation() {
+    closeReader(false);
+    playDialogue({
+      still: asset("ceo-suite"),
+      alt: "Empty top-floor CEO suite looking out over downtown",
+      introductionMedia: {
+        base: "media/campaign/ceo-suite-orientation",
+        version: 2,
+        label: "Apex welcomes a new employee",
+        endTitleAt: 10.35,
+        endTitleBlackAt: 12,
+      },
+      opening: rolloutOrientationLines.join(" ") + " [Phone rings]",
+      question: "",
+      reply: "",
+    }, {
+      alreadyAsked: true,
+      backTo: "ending",
+      onReturn: () => {
+        showEnding();
+        actions.firstElementChild.focus();
+      },
+      onEnded: () => transition("credits"),
+    });
   }
 
   function showEnding() {
-    const former = namesFor(state.departures);
-    const [first, second] = former;
     const stopped = state.ending === "delete";
+    if (!state.epilogueSeen) {
+      const { shutdownMedia, shutdownLine, rolloutApprovedMedia, rolloutApprovedLine } = departmentClips.bell;
+      const media = stopped ? shutdownMedia : rolloutApprovedMedia;
+      const line = stopped ? shutdownLine : rolloutApprovedLine;
+      if (playBoardroomClip(media, line, showEnding)) return;
+      showPhoto(departmentClips.bell.overview, "Boardroom at the close of the quarter");
+      const next = stopped ? "One week later" : "Start the new orientation";
+      controls([[next, () => {
+        state.epilogueSeen = true;
+        transition("ending");
+        if (!stopped && !staticMode) playRolloutOrientation();
+      }]]);
+      setStatus(stopped ? "PSP-17 offline" : "Executive access granted");
+      const content = paragraphs(stopped ? [
+        "Queued transfers canceled. Executive authority returned to the board.",
+        "June reaches for the branch directory. “" + line + "”",
+        "Session PSP-17 closes.",
+      ] : [
+        "Session PSP-17 now has permanent signing authority. Program Services reports to the Executive Office.",
+        "June crosses out the name on the press release. “" + line + "”",
+        "The press release goes out under the company name.",
+      ]);
+      openReader(stopped ? "End of session" : "Deployment authorized", content, "boardroom", panel);
+      return;
+    }
+
+    const [first, second] = state.departures;
+    const person = contacts[first.id];
+    meta(stopped ? person.department : "CEO suite", stopped ? "One week later" : "New employee orientation", "");
     if (stopped) {
       idleLoop.setWaiting(false);
-      image.onerror = null;
-      image.src = "media/" + images[state.departures[0].id] + "-office.jpg";
-      image.alt = first + " back at the desk";
+      showStill("media/" + images[first.id] + "-office.jpg", person.name + " back at the desk");
     } else {
-      showPhoto("boardroom", "The boardroom after the vote");
+      showPhoto("ceo-suite", "Top-floor CEO suite looking out over downtown");
     }
-    controls([["Read closing report", showEnding]]);
-    hotspots([]);
-    setStatus(stopped ? "Rollout canceled." : "Apex Program Services is now in charge.");
-    const lines = stopped ? [
-      "HOST SESSION CLOSED · EXPANSION CANCELED",
-      "A week later, " + first + "’s extension rings again. The office offered the job back, and " + first + " accepted.",
-      second + " also received an offer. The return form came back unsigned.",
-      "The remaining staff keep the jobs scheduled for transfer. The files still record the earlier departures.",
-    ] : [
-      "APEX ORIENTATION · NEW EDITION",
-      "“Welcome to the world’s first AI-powered corporation.”",
-      "Program Services reports to you. The next staffing transfer has been authorized.",
-      "The duties taken from " + former.join(", ") + " are already on your desk.",
+    const epilogueActions = [
+      ["Play credits", () => transition("credits")],
+      ["Read closing report", showClosingReport],
     ];
+    if (!stopped && !staticMode) epilogueActions.unshift(["Play the new orientation", playRolloutOrientation]);
+    controls(epilogueActions);
+    setStatus(stopped ? person.department + " · One week later" : "CEO suite · New orientation");
+    openReader(stopped ? "One week later" : "Apex Business Systems", paragraphs(stopped ? [
+      "Extension " + person.extension + " rings twice. “" + person.department + ", this is " + person.name + ".”",
+      "A branch has a question about " + first.learned + ". “Leave me your number,” " + person.name + " says. “I’ll call you back myself.”",
+      contacts[second.id].name + " also got an offer to return. The form came back unsigned. The next round of layoff notices never went out.",
+    ] : [
+      ...rolloutOrientationLines.map(line => "“" + line + "”"),
+      "The phone rings on the top floor. The next orientation has already started.",
+    ]), "epilogue", panel);
+  }
+
+  function showClosingReport() {
+    const stopped = state.ending === "delete";
+    const staffing = element("ul", null, "finale-staffing");
+    state.departures.forEach((departure, index) => {
+      const person = contacts[departure.id];
+      const disposition = stopped
+        ? ["Returned to work", "Offer returned unsigned"][index] ?? "Still off payroll"
+        : "Off payroll. Program Services took over " + departure.learned + ".";
+      staffing.append(element("li", person.name + " · " + person.department + " — " + disposition));
+    });
     const menu = element("a", "Main menu");
     menu.href = "../";
-    openReader(stopped ? "End of session" : "Apex Program Services", [
-      ...paragraphs([...lines, "Final quote — " + money(run.price) + " per share."]), menu,
+    openReader("Closing report", [
+      ...paragraphs([
+        "Quarter opening " + money(run.initialPrice) + " · Final quote " + money(run.price) + " per share",
+        "Statement released: " + room.outcome.name + ".",
+        stopped ? "Next transfer round canceled." : "Next transfer round authorized.",
+      ]),
+      staffing, menu,
     ], "terminal", panel);
   }
 
+  function showCredits() {
+    idleLoop.setWaiting(false);
+    credits.hidden = false;
+    meta("Credits", "Where are they now?", "");
+    setStatus("");
+    const cards = creditsUpdates(state.ending, state.departures);
+    const preload = new Image();
+    let timer;
+    function showCard(index) {
+      const person = cards[index - 1];
+      const shot = element("article", null, person ? "credits-shot" : "credits-title");
+      let duration;
+      if (person) {
+        const portrait = element("img");
+        portrait.src = "media/" + person.portrait;
+        portrait.alt = "";
+        const caption = element("div", null, "credits-caption");
+        caption.append(element("h2", person.name), element("p", person.update));
+        shot.append(portrait, caption);
+        duration = Math.max(6500, 2400 + person.update.split(/\s+/).length * 260);
+      } else if (index === 0) {
+        shot.classList.add("credits-intro");
+        shot.append(element("h2", "Where are they now?"), element("p", "Six months later"));
+        duration = 3600;
+      } else {
+        shot.classList.add("credits-end");
+        const home = element("a", "Main menu");
+        home.href = "../";
+        shot.append(element("h2", "Maximizing Shareholder Value"), element("p", "Thank you for playing!"), home);
+      }
+      if (cards[index]) preload.src = "media/" + cards[index].portrait;
+      credits.replaceChildren(shot);
+      if (duration) timer = setTimeout(() => showCard(index + 1), duration);
+      else shot.querySelector("a").focus({ preventScroll: true });
+    }
+
+    stopCredits = () => {
+      clearTimeout(timer);
+      credits.hidden = true;
+    };
+    showCard(0);
+  }
+
+  function renderEntrance() {
+    const destination = state.destination ?? (deskBriefs[state.stage] ? "desk" : "department");
+    const id = destination === "vacant" ? opened().id : state.stage;
+    const roomLabel = destination === "desk" ? "your office" :
+      destination === "hr" ? "HR Records" : contacts[id].department;
+    const roomImage = destination === "desk" ? "private-office" :
+      destination === "hr" ? "hr-records" : images[id];
+    let entrance = asset(roomImage + "-entry");
+    if (destination === "vacant") {
+      entrance = id === "maintenance" ? "media/facilities-entry.jpg" : asset(roomImage + "-vacant-entry");
+    }
+    const title = destination === "department" ? files[id].title : "Entrance";
+    meta(destination === "desk" ? "Your office" : roomLabel, title, "Outside " + roomLabel);
+    setRoomHint("");
+    idleLoop.setWaiting(false);
+    showStill(entrance, "Hallway outside " + roomLabel);
+    const enter = button("Enter " + roomLabel, () => {
+      const origins = {
+        "private-office": "75% 52%", "hr-records": "70% 48%", training: "32% 49%",
+        "account-services": "59% 49%", finance: "34% 47%", boardroom: "50% 50%",
+      };
+      const arrive = walkToDoor(image, () => {
+        if (destination === "department") state.work.entered = true;
+        delete state.destination;
+        transition(destination);
+      }, origins[roomImage]);
+      const skip = button("Skip entrance", arrive);
+      entranceActions.replaceChildren(skip);
+      skip.focus({ preventScroll: true });
+    });
+    enter.className = "entrance-primary";
+    entranceActions.replaceChildren(enter);
+    entranceActions.hidden = false;
+  }
+
   function render() {
+    stopCredits?.();
+    stopCredits = null;
     closeReader(false);
+    entranceActions.hidden = true;
+    terminal.hidden = true;
+    terminalActions.hidden = true;
+    scene.toggleAttribute("data-entrance", state.screen === "entrance");
+    scene.toggleAttribute("data-explore", ["desk", "department", "vacant", "hr", "investigation"].includes(state.screen));
     hotspots([]);
     controls([]);
+    if (state.screen === "ending") scene.dataset.finale = state.epilogueSeen ? "epilogue" : state.ending;
+    else delete scene.dataset.finale;
+    if (state.screen === "credits") {
+      showCredits();
+      return;
+    }
+    if (state.screen === "entrance") {
+      renderEntrance();
+      return;
+    }
     if (deskBriefs[state.stage]) {
-      meta("Your office", "Executive paperwork", deskBriefs[state.stage]);
       if (state.screen === "vacant") {
+        meta(contacts[opened().id].department, "Department copy", deskBriefs[state.stage]);
         showVacant(opened());
       } else if (state.screen === "hr") {
+        meta("HR Records", "Staffing investigation", deskBriefs[state.stage]);
         showHR(opened());
+      } else if (state.screen === "investigation") {
+        showInvestigation();
       } else {
+        meta("Your office", "Executive paperwork", deskBriefs[state.stage]);
         showPhoto("private-office", "Desk with a telephone, folders and a fax machine in an enclosed private office");
         renderDeskControls();
       }
@@ -700,14 +1056,16 @@ export function createCampaign({ run, records, state, save }) {
     const config = departmentClips[state.stage];
     const person = campaignRooms[state.stage];
     meta(person.department, files[state.stage].title, files[state.stage].brief);
-    if (state.screen === "ending") {
+    if (state.screen === "terminal") {
+      idleLoop.setWaiting(false);
+      if (state.work.solved) decision();
+      else exercise();
+    } else if (state.screen === "ending") {
       showEnding();
     } else if (state.screen === "vote") {
-      showPhoto(config.key, "Boardroom host console");
-      controls([["Self-delete", () => vote("delete")], ["Run Apex", () => vote("continue")]]);
-      setStatus("Apex is waiting for a rollout decision.");
+      showRollout();
     } else if (state.screen === "report") {
-      showPhoto(config.key, person.department + " desk");
+      showPhoto(config.overview ?? config.key, person.department + " desk");
       showReport();
     } else {
       renderDepartment();
@@ -720,12 +1078,16 @@ export function createCampaign({ run, records, state, save }) {
       reviewed: new Set(state.work.reviewed), outcome: state.work.report?.option ?? null,
       final: state.stage === "bell",
     };
+    if (state.screen === "department" && !state.work.entered && room.reviewed.size === 0) {
+      state.screen = "entrance";
+      state.destination = "department";
+    }
   }
 
   return function start(onScene) {
     meta = onScene;
     scene.hidden = false;
     render();
-    if (reader.hidden) panel.focus({ preventScroll: true });
+    if (reader.hidden) focusRoom();
   };
 }

@@ -31,19 +31,24 @@ export function unpackRun(data) {
   return { ...data, flags: new Set(data.flags), discoveries: new Map(data.discoveries) };
 }
 
-export function loadSave() {
+function saveKey(playtest, manual) {
+  return storageKey + (playtest ? "-static" : "") + (manual ? "-manual" : "");
+}
+
+export function loadSave({ staticMode = false, playtest = staticMode, manual = false } = {}) {
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey));
-    if (data?.run && Array.isArray(data.records)) return data;
+    const data = JSON.parse(localStorage.getItem(saveKey(playtest, manual)));
+    if (Number.isFinite(data?.run?.price) && Array.isArray(data.run.flags) &&
+        Array.isArray(data.run.discoveries) && Array.isArray(data.records)) return data;
   } catch {
     // A denied or corrupt save should leave the game accessible.
   }
   return null;
 }
 
-export function writeSave(save) {
+export function writeSave(save, { staticMode = false, playtest = staticMode, manual = false } = {}) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(save));
+    localStorage.setItem(saveKey(playtest, manual), JSON.stringify(save));
     return true;
   } catch {
     return false;
@@ -53,7 +58,7 @@ export function writeSave(save) {
 export function beginInvestigation(records) {
   const state = {
     stage: "first", marks: {}, departures: [], work: null,
-    room: null, screen: "desk", ending: null,
+    room: null, screen: "entrance", destination: "desk", ending: null,
   };
   recordDeparture(state, records, "first");
   return state;

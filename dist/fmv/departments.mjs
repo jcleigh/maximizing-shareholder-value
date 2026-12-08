@@ -5,6 +5,15 @@ export const facilities = {
   key: "facilities",
   caseId: "maintenance",
   staff: "Marlene",
+  media: {
+    entrance: "facilities-entry",
+    entryVersion: 3,
+    office: "media/facilities-office.jpg",
+    officeAlt: "Marlene sits at her desk beside a CRT terminal and a tray of paperwork.",
+    idle: "media/facilities-idle.mp4",
+    records: "media/facilities-records.jpg",
+    recordsAlt: "A burgundy call log, renewal forms, and a notepad with a pen on the desk.",
+  },
   documents: ["renewal", "log"],
   decisionTitle: "Apex Contract Approval",
   decisionName: "Facilities maintenance renewal",
@@ -30,6 +39,16 @@ export const facilities = {
   recordsHint: "You can sign now. To cover just six, note the overnight asset tags from both papers.",
   puzzleHint: "Sign at the decision terminal, or use both records to unlock coverage for just the six busiest machines.",
   signHint: "Choose a renewal option and sign your decision.",
+  conversation: {
+    still: "media/marlene.jpg",
+    idle: "media/marlene-conversation-idle.mp4?v=2",
+    alt: "Marlene looks across her desk in Facilities.",
+    introductionMedia: { base: "media/opening", label: "Marlene introduces the maintenance renewal" },
+    replyMedia: { base: "media/followup", label: "Marlene explains which machines to cover" },
+    opening: "The vendor brings in parts overnight. Our tech can fix most jams. Two branches run those machines all night printing service orders. Nobody asked us which machines were critical.",
+    question: "Which machines would you keep covered?",
+    reply: "Keep the six busiest machines covered. Outside the plan, every callout needs a purchase order.",
+  },
 };
 
 export const purchasing = {
