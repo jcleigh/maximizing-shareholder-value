@@ -3,10 +3,11 @@ import { bindSingleClipTransport } from "./tape-transport.mjs";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
 import { createSceneAmbience } from "./scene-ambience.mjs";
 import { walkToDoor } from "./entrance-motion.mjs?v=3";
+import { dispatchCircuit, itPortChart } from "./puzzle-clues.mjs";
 
 const get = id => document.getElementById(id);
 
-export function createDispatchDetour({ showView, showPaper, approachServiceDesk, returnToServiceDesk, onProgress, staticMode = false }) {
+export function createDispatchDetour({ showView, showPaper, approachServiceDesk, returnToServiceDesk, onProgress, puzzleSeed, staticMode = false }) {
   const sandraView = get("outage-conversation-view");
   const outageVideo = get("outage-video");
   const outageIdle = get("outage-idle");
@@ -19,7 +20,11 @@ export function createDispatchDetour({ showView, showPaper, approachServiceDesk,
   const transcript = get("outage-transcript");
   const goToIt = get("go-to-it");
   const leaveRestoration = get("leave-restoration");
+  const entranceView = get("it-entrance-view");
   const entrance = get("it-entrance");
+  const entranceStill = get("it-entrance-still");
+  const enterButton = get("enter-it");
+  const skipButton = get("skip-it-entrance");
   const officeView = get("it-office-view");
   const panelView = get("it-panel-view");
   const office = get("it-office-image");
@@ -43,6 +48,12 @@ export function createDispatchDetour({ showView, showPaper, approachServiceDesk,
   const returnButton = get("it-return");
   const officeReturnButton = get("it-office-return");
   const openPanelButton = get("it-open-panel");
+  const chart = itPortChart(puzzleSeed);
+  const [dispatchPort] = chart.find(([, circuit]) => circuit === dispatchCircuit);
+  get("it-dispatch-circuit").textContent = dispatchCircuit;
+  get("it-port-circuits").querySelectorAll("td").forEach((cell, index) => {
+    cell.textContent = chart[index][1];
+  });
   const evidence = new Set();
   let phase = "armed";
   let skipStillEntrance;
@@ -228,28 +239,38 @@ export function createDispatchDetour({ showView, showPaper, approachServiceDesk,
     office.src = office.dataset.src;
     emptyOffice.src = emptyOffice.dataset.src;
     paulPortrait.src = paulPortrait.dataset.src;
-    if (staticMode) {
-      const entranceStill = get("it-entrance-still");
-      entranceStill.src = "media/it-entry.jpg?v=2";
-      entranceStill.hidden = false;
-      entrance.hidden = true;
-      return;
-    }
+    entranceStill.src = "media/it-entry.jpg?v=2";
+    if (staticMode) return;
     officeIdleVideo.src = officeIdleVideo.dataset.src;
     paulIdleVideo.src = paulIdleVideo.dataset.src;
     paulVideo.poster = paulPortrait.src;
     paulVideo.src = paulVideo.dataset.src;
     const track = paulVideo.querySelector("track");
     track.src = track.dataset.src;
-    entrance.poster = "media/it-entry.jpg?v=2";
+    entrance.poster = entranceStill.src;
     entrance.src = "media/it-entry.mp4?v=2";
   }
 
   function showItEntrance() {
-    showView("it-entrance", "skip-it-entrance");
-    if (!staticMode && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      entrance.play().catch(() => {});
-    }
+    enterButton.disabled = false;
+    skipButton.hidden = true;
+    entrance.hidden = staticMode;
+    entranceStill.hidden = !staticMode;
+    showView("it-entrance", "enter-it");
+  }
+
+  function finishItEntrance() {
+    if (enterButton.disabled && !entranceView.hidden) showOffice();
+  }
+
+  function walkStillEntrance() {
+    if (!enterButton.disabled || entranceView.hidden || skipStillEntrance) return;
+    entrance.hidden = true;
+    entranceStill.hidden = false;
+    skipStillEntrance = walkToDoor(entranceStill, () => {
+      skipStillEntrance = undefined;
+      finishItEntrance();
+    });
   }
 
   function enterIt() {
@@ -283,22 +304,19 @@ export function createDispatchDetour({ showView, showPaper, approachServiceDesk,
     if (phase === "briefing") enterIt();
   });
   leaveRestoration.addEventListener("click", finishReturn);
-  entrance.addEventListener("ended", showOffice);
-  get("skip-it-entrance").addEventListener("click", event => {
-    if (!staticMode) {
-      showOffice();
-    } else if (skipStillEntrance) {
-      skipStillEntrance();
+  enterButton.addEventListener("click", () => {
+    enterButton.disabled = true;
+    skipButton.hidden = false;
+    skipButton.focus();
+    if (staticMode || matchMedia("(prefers-reduced-motion: reduce)").matches || entrance.error) {
+      walkStillEntrance();
     } else {
-      const control = event.currentTarget;
-      control.textContent = "Skip entrance";
-      skipStillEntrance = walkToDoor(get("it-entrance-still"), () => {
-        skipStillEntrance = undefined;
-        control.textContent = "Enter IT";
-        showOffice();
-      });
+      entrance.play().catch(walkStillEntrance);
     }
   });
+  skipButton.addEventListener("click", () => (skipStillEntrance ?? finishItEntrance)());
+  entrance.addEventListener("ended", finishItEntrance);
+  entrance.addEventListener("error", walkStillEntrance);
 
   talkToPaul.addEventListener("click", () => {
     if (phase !== "it") return;
@@ -337,7 +355,7 @@ export function createDispatchDetour({ showView, showPaper, approachServiceDesk,
     if (phase !== "it" || evidence.size !== 3) return;
     const port = new FormData(form).get("port");
     if (!port) return;
-    if (port !== "B3") {
+    if (port !== dispatchPort) {
       feedback.textContent = "Dispatch is still offline. Check the circuit ID against the port chart.";
       return;
     }

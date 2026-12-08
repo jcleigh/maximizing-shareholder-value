@@ -3,6 +3,10 @@ import test from "node:test";
 import { advance, createRoom, newRun, readSource, resolveTriage, sign } from "../dist/game.mjs";
 import { beginInvestigation, contacts, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "../dist/fmv/campaign-state.mjs";
 import { creditsUpdates } from "../dist/fmv/campaign-content.mjs";
+import { assets, callLog, matchesCoverage } from "../dist/fmv/maintenance.mjs";
+import { inventoryLots, matchesSaleLots, offeredModels } from "../dist/fmv/inventory.mjs";
+import { dispatchCircuit, itPortChart, practiceOrder, reassignTags, reliefSchedule } from "../dist/fmv/puzzle-clues.mjs";
+import { releaseCartons } from "../dist/fmv/release-checklist.mjs";
 
 function openingRun(choices, verified = []) {
   const run = newRun(0, 12345);
@@ -61,6 +65,49 @@ test("save serialization preserves financial and case state without creating a r
   assert.deepEqual(restored, run);
   assert.equal(restored.price, saved.price);
   assert.deepEqual(restored.memos, saved.memos);
+});
+
+function puzzleAnswers(seed) {
+  const schedule = reassignTags(assets, seed, "maintenance-assets");
+  const lots = reassignTags(inventoryLots, seed, "inventory-bins");
+  const overnight = new Set(schedule.filter(([, branch, machine]) =>
+    callLog.some(([, site, device, shift]) => site === branch && device === machine && shift === "Overnight")
+  ).map(([tag]) => tag));
+  const bins = new Set(lots.filter(([, model]) => offeredModels.some(([offered]) => offered === model)).map(([tag]) => tag));
+  assert.equal(overnight.size, 6);
+  assert.equal(bins.size, 3);
+  assert.ok(matchesCoverage(overnight, schedule));
+  assert.ok(matchesSaleLots(bins, lots));
+  const port = itPortChart(seed).find(([, circuit]) => circuit === dispatchCircuit)[0];
+  const relief = reliefSchedule(seed);
+  assert.deepEqual(relief.rows.filter(([, calls]) => calls > 10).map(([hour]) => hour), [relief.start, relief.start + 1]);
+  const cartons = releaseCartons(seed);
+  const release = cartons.filter(carton => carton.manifest === carton.label);
+  assert.equal(release.length, 2);
+  assert.equal(release.find(carton => carton.reliefHandoff).branch, "Raleigh");
+  return [[...overnight], [...bins], port, relief.start, release.map(carton => carton.id), practiceOrder(seed).order];
+}
+
+test("seeded clues vary the six puzzles and keep their answers across save and load", () => {
+  const variants = Array.from({ length: 16 }, (_, seed) => {
+    const run = newRun(0, seed);
+    const restored = unpackRun(JSON.parse(JSON.stringify(packRun(run))));
+    const answers = puzzleAnswers(run.puzzleSeed);
+    assert.deepEqual(answers, puzzleAnswers(restored.puzzleSeed));
+    return answers;
+  });
+  for (const [index] of variants[0].entries()) {
+    assert.ok(new Set(variants.map(answers => JSON.stringify(answers[index]))).size > 1);
+  }
+});
+
+test("saves from before clue shuffling keep their original puzzle answers", () => {
+  const oldSave = packRun(newRun(0, 12345));
+  delete oldSave.puzzleSeed;
+  assert.deepEqual(puzzleAnswers(unpackRun(oldSave).puzzleSeed), [
+    ["APX-101", "APX-103", "APX-105", "APX-108", "APX-112", "APX-115"],
+    ["B-03", "D-04", "E-07"], "B3", 4, ["4171", "4173"], 4816,
+  ]);
 });
 
 test("manual saves and autosaves stay separate for campaign and playtest", t => {

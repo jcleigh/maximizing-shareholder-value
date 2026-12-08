@@ -31,7 +31,7 @@ const forecastableCosts = [
 
 export function newRun(profile = Math.floor(Math.random() * QUARTER_PROFILES), personnelSeed = Math.floor(Math.random() * 0x100000000)) {
   return {
-    profile, personnelSeed, conditions: quarterConditions(profile), price: 2400, initialPrice: 2400, moduleIndex: 0, caseIndex: 0,
+    profile, personnelSeed, puzzleSeed: personnelSeed, conditions: quarterConditions(profile), price: 2400, initialPrice: 2400, moduleIndex: 0, caseIndex: 0,
     ledger: [], memos: [], flags: new Set(), discoveries: new Map(), terminations: [], closed: false
   };
 }

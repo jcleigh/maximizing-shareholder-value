@@ -14,6 +14,8 @@ Open [the local game](http://127.0.0.1:8000/) and choose **Start orientation** t
 
 Use **Continue** from the main menu to resume the autosave, or open the in-game menu and choose **Save game** to keep a separate snapshot. **Load game** and the corresponding main-menu load link restore that snapshot. Saves stay in the current browser on this site's address. They preserve clues, notes, verified puzzles, decisions, and story progress. Playback starts from the scene rather than the saved video timestamp. Room shortcuts leave both the campaign and playtest saves alone.
 
+New runs can vary the Facilities tags, Purchasing bins, IT ports, Personnel schedule, Operations shipment labels, and Training order. Read the records for the current run. Saving and loading preserves the clue assignments.
+
 Click people and objects in each office to talk, inspect records, or open the decision terminal. Use **My notes** to keep track of clues while you work.
 
 ## Legacy RPG rules

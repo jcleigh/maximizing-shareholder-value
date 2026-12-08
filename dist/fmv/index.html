@@ -7,7 +7,7 @@
   <title>Facilities · Maximizing Shareholder Value</title>
   <link rel="stylesheet" href="scene.css?v=47">
   <link rel="stylesheet" href="campaign.css?v=14">
-  <script type="module" src="facilities.mjs?v=120"></script>
+  <script type="module" src="facilities.mjs?v=122"></script>
 </head>
 <body>
   <main class="deck">
@@ -142,11 +142,11 @@
               </section>
               <section id="outage-conversation-view" class="view" aria-label="Sandra reports the outage" hidden>
                 <img id="outage-still" alt="" data-src="media/sandra-followup.jpg?v=2">
-                <video id="outage-video" data-src="media/sandra-outage.mp4" data-restoration-src="media/sandra-restoration.mp4" aria-label="Sandra reports the recurring terminal failure" playsinline preload="none" hidden>
+                <video id="outage-video" data-src="media/sandra-outage.mp4?v=2" data-restoration-src="media/sandra-restoration.mp4?v=2" aria-label="Sandra reports the recurring terminal failure" playsinline preload="none" hidden>
                   <track kind="captions" srclang="en" label="Outage" data-src="media/sandra-outage.vtt">
                   <track kind="captions" srclang="en" label="Restoration" data-src="media/sandra-restoration.vtt">
                 </video>
-                <video id="outage-idle" class="scene-idle" data-src="media/sandra-outage-idle.mp4" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <video id="outage-idle" class="scene-idle" data-src="media/sandra-outage-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
                 <div id="outage-cc-text" class="tape-caption" lang="en" hidden><span></span></div>
               </section>
               <div id="it-entrance-view" class="view" hidden>
@@ -323,7 +323,8 @@
             <button id="go-to-it" class="dialogue-continue" type="button">Go to IT</button>
           </div>
           <div id="it-entrance-actions" class="scene-actions entrance-actions" hidden>
-            <button id="skip-it-entrance" class="entrance-primary" type="button">Enter IT</button>
+            <button id="enter-it" class="entrance-primary" type="button">Enter IT</button>
+            <button id="skip-it-entrance" type="button" hidden>Skip entrance</button>
           </div>
           <div id="it-office-actions" class="scene-actions" hidden>
             <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
@@ -556,14 +557,14 @@
             <header class="renewal-letterhead"><p>Apex Business Systems · Friday desk tally</p><h2 id="call-volume-title" tabindex="-1">Call-volume printout</h2></header>
             <table>
               <thead><tr><th scope="col">Hour</th><th scope="col">Incoming calls</th><th scope="col">Waiting on dispatch</th></tr></thead>
-              <tbody>
+              <tbody id="relief-call-counts">
                 <tr><th scope="row">4–5 p.m.</th><td>24</td><td>9</td></tr>
                 <tr><th scope="row">5–6 p.m.</th><td>18</td><td>16</td></tr>
                 <tr><th scope="row">6–7 p.m.</th><td>5</td><td>2</td></tr>
                 <tr><th scope="row">7–8 p.m.</th><td>3</td><td>1</td></tr>
               </tbody>
             </table>
-            <p class="margin-note">Shipping starts matching orders to the log at 4 p.m. The dispatch pickup is at 6 p.m. Leave both hours for reconciliation and handoff.</p>
+            <p id="relief-shipping-note" class="margin-note">Shipping starts matching orders to the log at 4 p.m. The dispatch pickup is at 6 p.m. Leave both hours for reconciliation and handoff.</p>
           </article>
         </div>
       </div>
@@ -657,7 +658,7 @@
             <header class="renewal-letterhead"><p>Apex Business Systems · IT operations</p><h2 id="it-log-title" tabindex="-1">Incident log</h2></header>
             <ul>
               <li>D-08 · Shipping label printer · Closed.</li>
-              <li>D-12 · Sandra, Service Desk dispatch · Third call this week. Display goes dark mid-session.</li>
+              <li><span id="it-dispatch-circuit">D-12</span> · Sandra, Service Desk dispatch · Third call this week. Display goes dark mid-session.</li>
               <li>D-20 · Training room terminal · Closed.</li>
             </ul>
           </article>
@@ -675,7 +676,7 @@
             <header class="renewal-letterhead"><p>Apex Business Systems · Basement rack 02</p><h2 id="it-map-title" tabindex="-1">Port chart</h2></header>
             <table class="it-port-chart">
               <thead><tr><th scope="col">Rack row</th><th scope="col">Port 1</th><th scope="col">Port 2</th><th scope="col">Port 3</th></tr></thead>
-              <tbody>
+              <tbody id="it-port-circuits">
                 <tr><th scope="row">A</th><td>D-08</td><td>D-05</td><td>D-14</td></tr>
                 <tr><th scope="row">B</th><td>D-20</td><td>D-17</td><td>D-12</td></tr>
               </tbody>

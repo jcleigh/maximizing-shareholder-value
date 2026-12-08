@@ -1,4 +1,4 @@
-export function createShiftBoard({ view, getRequirements, onVerified }) {
+export function createShiftBoard({ view, schedule, getRequirements, onVerified }) {
   const slots = [...view.querySelectorAll("[data-shift-start]")];
   const feedback = view.querySelector("[role=status]");
   const check = view.querySelector("button[type=submit]");
@@ -30,11 +30,11 @@ export function createShiftBoard({ view, getRequirements, onVerified }) {
       feedback.textContent = requirements;
       return;
     }
-    if (selected.get("phones") !== "4") {
-      feedback.textContent = "The phones need coverage when the rush starts. Check the first hour in the call-volume printout.";
+    if (Number(selected.get("phones")) !== schedule.start) {
+      feedback.textContent = "The phones need coverage for both hours of the rush. Check the call-volume printout.";
       return;
     }
-    if (selected.get("shipping") !== "4") {
+    if (Number(selected.get("shipping")) !== schedule.start) {
       feedback.textContent = "Shipping needs time to reconcile the log before the dispatch pickup. Check the note on the printout.";
       return;
     }

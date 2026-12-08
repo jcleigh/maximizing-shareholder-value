@@ -1,5 +1,5 @@
-import { assets, coverageCount, matchesCoverage } from "./maintenance.mjs?v=2";
-import { inventoryLots, matchesSaleLots, offeredModels } from "./inventory.mjs";
+import { coverageCount, matchesCoverage } from "./maintenance.mjs?v=3";
+import { matchesSaleLots, offeredModels } from "./inventory.mjs?v=2";
 
 export const facilities = {
   key: "facilities",
@@ -23,7 +23,6 @@ export const facilities = {
     title: "Select covered equipment",
     itemLabel: "Asset tags",
     apply: "Apply coverage",
-    items: assets,
     count: coverageCount,
     matches: matchesCoverage,
     bothRecords: "Read the renewal and the call log before applying coverage.",
@@ -75,7 +74,6 @@ export const purchasing = {
     title: "Select lots to sell",
     itemLabel: "Bin tags",
     apply: "Apply sale list",
-    items: inventoryLots,
     count: offeredModels.length,
     matches: matchesSaleLots,
     bothRecords: "Read both the buyer’s fax and the aging report before applying a sale list.",

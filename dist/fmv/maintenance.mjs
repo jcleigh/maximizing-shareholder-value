@@ -33,12 +33,15 @@ export const callLog = [
   ["06/25", "Dayton", "Billing printer", "Overnight", 1],
 ];
 
-const overnightAssets = new Set(assets.filter(([, branch, machine]) =>
-  callLog.some(([, site, device, shift]) => branch === site && machine === device && shift === "Overnight")
-).map(([tag]) => tag));
+function overnightTags(schedule) {
+  return new Set(schedule.filter(([, branch, machine]) =>
+    callLog.some(([, site, device, shift]) => branch === site && machine === device && shift === "Overnight")
+  ).map(([tag]) => tag));
+}
 
-export const coverageCount = overnightAssets.size;
+export const coverageCount = overnightTags(assets).size;
 
-export function matchesCoverage(tags) {
-  return tags.size === coverageCount && [...tags].every(tag => overnightAssets.has(tag));
+export function matchesCoverage(tags, schedule = assets) {
+  const overnight = overnightTags(schedule);
+  return tags.size === overnight.size && [...tags].every(tag => overnight.has(tag));
 }

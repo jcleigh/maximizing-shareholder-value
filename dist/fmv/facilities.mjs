@@ -1,14 +1,15 @@
-import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=5";
-import { assets, callLog } from "./maintenance.mjs?v=2";
-import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=28";
-import { inventoryLots, offeredModels } from "./inventory.mjs";
+import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=6";
+import { assets, callLog } from "./maintenance.mjs?v=3";
+import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=29";
+import { inventoryLots, offeredModels } from "./inventory.mjs?v=2";
 import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=20";
-import { createDispatchDetour } from "./dispatch-outage.mjs?v=27";
+import { createDispatchDetour } from "./dispatch-outage.mjs?v=29";
 import { bindCaptions } from "./caption-settings.mjs?v=2";
-import { createShiftBoard } from "./shift-board.mjs";
-import { cartons, createReleaseChecklist } from "./release-checklist.mjs?v=1";
+import { createShiftBoard } from "./shift-board.mjs?v=2";
+import { createReleaseChecklist, releaseCartons } from "./release-checklist.mjs?v=2";
+import { reassignTags, reliefSchedule } from "./puzzle-clues.mjs";
 import { createSceneAmbience } from "./scene-ambience.mjs";
-import { createCampaign } from "./campaign.mjs?v=42";
+import { createCampaign } from "./campaign.mjs?v=43";
 import { departmentClips, nextInvestigation } from "./campaign-content.mjs?v=24";
 import { walkToDoor } from "./entrance-motion.mjs?v=3";
 import { beginInvestigation, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "./campaign-state.mjs?v=4";
@@ -31,6 +32,11 @@ const campaignRun = !requestedDepartment && (route.has("orientation") || route.h
 const resumed = campaignRun && route.has("resume") ? loadSave({ playtest, manual: route.get("resume") === "manual" }) : null;
 const firstChapter = Math.max(0, chapters.findIndex(entry => entry.key === (startsInIt ? "service-desk" : requestedDepartment)));
 const run = resumed ? unpackRun(resumed.run) : newRun();
+const vendorSchedule = reassignTags(assets, run.puzzleSeed, "maintenance-assets");
+const agingReport = reassignTags(inventoryLots, run.puzzleSeed, "inventory-bins");
+const schedule = reliefSchedule(run.puzzleSeed);
+const cartons = releaseCartons(run.puzzleSeed);
+const pickerRecords = { [facilities.key]: vendorSchedule, [purchasing.key]: agingReport };
 const campaignRecords = resumed ? resumed.records : [];
 let campaignState = resumed?.story ?? null;
 let openingPrice = run.price;
@@ -112,7 +118,7 @@ const dockAmbience = createSceneAmbience({
   },
 });
 const detour = createDispatchDetour({
-  showView, showPaper, staticMode, onProgress: saveCheckpoint,
+  showView, showPaper, staticMode, puzzleSeed: run.puzzleSeed, onProgress: saveCheckpoint,
   approachServiceDesk(arrive) {
     onEnterOffice = arrive;
     entrance.currentTime = 0;
@@ -125,7 +131,7 @@ const detour = createDispatchDetour({
   },
 });
 const shiftBoard = createShiftBoard({
-  view: get("shift-board-view"),
+  view: get("shift-board-view"), schedule,
   getRequirements() {
     if (!room.reviewed.has(0)) return "Talk to Rita about the handoff before checking the schedule.";
     if (!room.reviewed.has(1) || !room.reviewed.has(2)) return "Read the payroll sheet and call-volume printout before checking the schedule.";
@@ -138,7 +144,7 @@ const shiftBoard = createShiftBoard({
   },
 });
 const releaseChecklist = createReleaseChecklist({
-  form: get("release-checklist-form"),
+  form: get("release-checklist-form"), cartons,
   getRequirements() {
     if (!room.reviewed.has(0)) return "Talk to Luis about the sample batch before verifying it.";
     if (!room.reviewed.has(1) || !room.reviewed.has(2)) return "Read the shipping manifest and inspect the carton labels before verifying the batch.";
@@ -414,7 +420,7 @@ function populateTable(id, entries) {
 function populateCoverage() {
   const grid = get("asset-choices");
   grid.replaceChildren();
-  for (const [tag] of chapter.picker.items) {
+  for (const [tag] of pickerRecords[chapter.key]) {
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
@@ -802,10 +808,17 @@ function seedCampaignTest() {
 
 get("renewal-copy").textContent = "Full renewal is due this quarter. Partial renewal covers six high-volume machines at a higher rate per unit. Identify the covered units by asset tag when filing the renewal.";
 get("log-copy").textContent = cases[0].sources[2].text;
-populateTable("vendor-schedule", assets);
+populateTable("vendor-schedule", vendorSchedule);
 populateTable("call-log", callLog);
 populateTable("fax-models", offeredModels);
-populateTable("inventory-lots", inventoryLots);
+populateTable("inventory-lots", agingReport);
+Array.from(get("relief-call-counts").rows).forEach((row, index) => {
+  const [, calls, dispatch] = schedule.rows[index];
+  row.cells[1].textContent = calls;
+  row.cells[2].textContent = dispatch;
+});
+get("relief-shipping-note").textContent =
+  `Shipping starts matching orders to the log at ${schedule.start} p.m. The dispatch pickup is at ${schedule.start + 2} p.m. Leave both hours for reconciliation and handoff.`;
 for (const carton of cartons) {
   const item = document.createElement("li");
   const tag = document.createElement("strong");
@@ -984,7 +997,7 @@ coverageForm.addEventListener("submit", event => {
     coverageFeedback.textContent = chapter.picker.wrongCount;
     return;
   }
-  if (!chapter.picker.matches(tags)) {
+  if (!chapter.picker.matches(tags, pickerRecords[chapter.key])) {
     coverageFeedback.textContent = chapter.picker.mismatch;
     return;
   }

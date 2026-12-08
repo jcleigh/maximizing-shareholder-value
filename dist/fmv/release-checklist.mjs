@@ -1,11 +1,22 @@
-export const cartons = [
+import { shuffleClues } from "./puzzle-clues.mjs";
+
+const cartons = [
   { id: "4171", branch: "Des Moines", manifest: "AX-5618", label: "AX-5618" },
   { id: "4172", branch: "Omaha", manifest: "AX-5726", label: "AX-5276", note: "Handwritten replacement" },
   { id: "4173", branch: "Raleigh", manifest: "AX-5804", label: "AX-5804", reliefHandoff: true },
   { id: "4174", branch: "Lincoln", manifest: "AX-5921", label: "", note: "Serial field torn off" },
 ];
 
-export function createReleaseChecklist({ form, getRequirements, onVerified }) {
+export function releaseCartons(seed) {
+  const labels = shuffleClues(cartons.filter(carton => !carton.reliefHandoff), seed, "release-cartons");
+  return cartons.map(carton => {
+    if (carton.reliefHandoff) return carton;
+    const { manifest, label, note } = labels.shift();
+    return { ...carton, manifest, label, note };
+  });
+}
+
+export function createReleaseChecklist({ form, cartons, getRequirements, onVerified }) {
   const stamps = form.querySelector("fieldset");
   const feedback = form.querySelector("[role=status]");
   const check = form.querySelector("button[type=submit]");

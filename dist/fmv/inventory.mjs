@@ -14,10 +14,7 @@ export const inventoryLots = [
 ];
 
 const offeredCodes = new Set(offeredModels.map(([code]) => code));
-const discontinuedBins = new Set(inventoryLots
-  .filter(([, code]) => offeredCodes.has(code))
-  .map(([bin]) => bin));
-
-export function matchesSaleLots(bins) {
+export function matchesSaleLots(bins, lots = inventoryLots) {
+  const discontinuedBins = new Set(lots.filter(([, code]) => offeredCodes.has(code)).map(([bin]) => bin));
   return bins.size === discontinuedBins.size && [...bins].every(bin => discontinuedBins.has(bin));
 }

@@ -1,8 +1,9 @@
-import { advance, closeQuarter, createRoom, missingEvidence, modules, money, sign, signedMoney } from "../game.mjs?v=5";
+import { advance, closeQuarter, createRoom, missingEvidence, modules, money, sign, signedMoney } from "../game.mjs?v=6";
 import { createIdleLoop } from "./idle-loop.mjs";
 import { walkToDoor } from "./entrance-motion.mjs?v=3";
 import { campaignRooms, contacts, recordDeparture, signedCase } from "./campaign-state.mjs?v=3";
 import { creditsUpdates, departmentClips, departureEvidence, deskBriefs, hrReplies, images, namesFor, nextAssignment, nextInvestigation, vacantRecords } from "./campaign-content.mjs?v=24";
+import { practiceOrder, shuffleClues } from "./puzzle-clues.mjs";
 
 const files = Object.fromEntries(modules.flatMap(module => module.cases).map(file => [file.id, file]));
 const investigationOrigins = Object.fromEntries(Object.entries(nextInvestigation).map(([room, stage]) => [stage, room]));
@@ -42,6 +43,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   const body = get("campaign-reader-body");
   const status = get("campaign-status");
   const actions = get("campaign-buttons");
+  const practice = practiceOrder(run.puzzleSeed);
   const entranceActions = get("campaign-entrance-actions");
   const hotspotLayer = get("campaign-hotspots");
   const disconnectTone = staticMode ? null : new Audio();
@@ -188,7 +190,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
       const blank = element("option", "Choose…");
       blank.value = "";
       select.append(blank);
-      for (const [value, description] of choices) {
+      for (const [value, description] of shuffleClues(choices, run.puzzleSeed, title + "/" + label)) {
         const item = element("option", description);
         item.value = value;
         select.append(item);
@@ -518,7 +520,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
         return index === 1
           ? ["APEX PRACTICE TAPE · Track 2 · Inter-branch revisions", "A revision updates the existing record. Use AMEND and reopen the order by its original number.",
             "Transfer the revised quantity to the destination on the correction slip. Review the transaction preview before committing."]
-          : ["Correction slip — Order 4816, currently 8 units. Revised quantity is 6. The destination changes to Raleigh.",
+          : [`Correction slip — Order ${practice.order}, currently ${practice.original} units. Revised quantity is ${practice.revised}. The destination changes to ${practice.branch}.`,
             "Route list — OH sends to Omaha. RL sends to Raleigh. CX cancels a dispatch.",
             "Practice log copy — Operator 17, Program Services — " + openingDecision.decision + "."];
       case "client":
@@ -582,11 +584,12 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
     }
     const key = room.file.id;
     if (key === "training") {
-      fields("Order correction · Practice", ["Enter the correction for order 4816. The preview will show the operation before it posts."], [
+      const quantities = [practice.original, practice.revised, 2].map(quantity => [String(quantity), String(quantity)]);
+      fields("Order correction · Practice", [`Enter the correction for order ${practice.order}. The preview will show the operation before it posts.`], [
         ["Transaction", [["new", "New order"], ["amend", "Amend existing order"], ["cancel", "Cancel order"]]],
-        ["Revised quantity", [["8", "8"], ["6", "6"], ["2", "2"]]],
+        ["Revised quantity", quantities],
         ["Branch code", [["OH", "OH"], ["CX", "CX"], ["RL", "RL"]]],
-      ], values => finishExercise(values, ["amend", "6", "RL"], values[0] === "new"
+      ], values => finishExercise(values, ["amend", String(practice.revised), practice.code], values[0] === "new"
         ? "Simulation: a duplicate order was created. Reopen the original number and amend the existing record."
         : "The preview doesn’t match the revised order and branch. Check the correction slip."));
     } else if (key === "client") {
