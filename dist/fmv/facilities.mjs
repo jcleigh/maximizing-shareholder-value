@@ -9,7 +9,7 @@ import { createShiftBoard } from "./shift-board.mjs?v=2";
 import { createReleaseChecklist, releaseCartons } from "./release-checklist.mjs?v=2";
 import { reassignTags, reliefSchedule } from "./puzzle-clues.mjs";
 import { createSceneAmbience } from "./scene-ambience.mjs";
-import { createCampaign } from "./campaign.mjs?v=43";
+import { createCampaign } from "./campaign.mjs?v=49";
 import { departmentClips, nextInvestigation } from "./campaign-content.mjs?v=24";
 import { walkToDoor } from "./entrance-motion.mjs?v=3";
 import { beginInvestigation, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "./campaign-state.mjs?v=4";
@@ -24,6 +24,7 @@ const cases = modules.flatMap(module => module.cases);
 const requestedDepartment = route.get("department");
 const startsInIt = requestedDepartment === "it";
 const boardroomTest = requestedDepartment === "boardroom";
+const creditsTest = requestedDepartment === "credits";
 const hrTest = requestedDepartment === "hr-records";
 const campaignTestKey = requestedDepartment === "boardroom-case" ? "boardroom" : requestedDepartment;
 const campaignTestRoom = Object.keys(departmentClips).find(id => departmentClips[id].key === campaignTestKey);
@@ -1063,6 +1064,9 @@ if (resumed) {
   else startChapter(resumed.completedChapter + 1);
 } else if (campaignTest) {
   seedCampaignTest();
+} else if (creditsTest) {
+  campaignState = { screen: "credits" };
+  launchCampaign();
 } else if (firstChapter) {
   startChapter(firstChapter);
   if (startsInIt) {

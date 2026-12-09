@@ -228,11 +228,76 @@
 
 .credits-title h2 { font-size: clamp(2.05rem, 7.5cqw, 5rem); }
 
-.credits-end {
-  padding-bottom: var(--screen-gutter);
+.credits-roll {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #1b3024, #080d0b 78%);
 }
 
-.credits-end a {
+.credits-roll-track {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.6rem, 4cqw, 2.5rem);
+  width: min(100%, 46rem);
+  padding: var(--screen-gutter) 5cqw;
+  animation: credits-roll-up 15s linear both;
+}
+
+.credits-roll-track h2 { font-size: clamp(1.7rem, 7.5cqw, 5rem); }
+
+.credits-roll-group {
+  display: grid;
+  justify-items: center;
+  gap: 0.16em;
+}
+
+.credits-roll-group h3 {
+  margin: 0;
+  color: #bfd1c1;
+  font: clamp(1rem, 3.2cqw, 1.45rem) / 1 var(--osd-font-family);
+}
+
+.credits-roll-group a { color: #d5f5db; }
+.credits-copyright { color: #bfd1c1; font-size: clamp(0.7rem, 2cqw, 0.95rem); }
+
+.credits-roll-track:focus-within,
+.credits-roll-track:has(a:hover) { animation-play-state: paused; }
+
+.credits-roll-track:focus-within {
+  position: static;
+  transform: none !important;
+}
+
+@keyframes credits-roll-up {
+  from { top: 100%; transform: translateY(0); }
+  to { top: 0; transform: translateY(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .credits-roll-track {
+    position: static;
+    animation: credits-hold 9s linear both;
+  }
+}
+
+@keyframes credits-hold {
+  from, to { opacity: 1; }
+}
+
+.credits-farewell { padding-bottom: var(--screen-gutter); }
+
+.credits-actions {
+  position: absolute;
+  inset: auto var(--screen-gutter) var(--screen-gutter);
+  margin-inline: auto;
+}
+
+.credits-home {
   display: inline-block;
   padding: 0.36em 0.72em;
   border: 1px solid #87a390;
@@ -242,7 +307,7 @@
   text-decoration: none;
 }
 
-.credits-end a:hover { background: #354a3c; }
+.credits-home:hover { background: #354a3c; }
 
 .campaign-credits:not([hidden]) ~ .campaign-panel,
 .player-frame:has(.campaign-credits:not([hidden]) > .credits-end) > .player-menu {
@@ -252,6 +317,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .credits-shot, .credits-title { animation: credits-cut 360ms ease-out both; }
   .credits-intro { animation-duration: 800ms; }
+  .credits-actions:not([hidden]) { animation: credits-cut 500ms ease-out both; }
 }
 
 @keyframes credits-cut {

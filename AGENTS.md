@@ -2,14 +2,15 @@
 
 Use the [FMV room skill](.agents/skills/msv-fmv-room/SKILL.md) for campaign rooms, puzzles, dialogue, and return visits. The [README](README.md) covers local play and the shared 4:3 presentation standards.
 
-## Current production pass
+## FMV production
 
-- Build and test the remaining campaign with still images and written dialogue. Add motion footage, voice acting, captions for new clips, and new audio only when the user starts the media pass.
+- The campaign and both endings have FMV coverage. Build new scenes with still images and written dialogue first, then add footage, voice acting, and captions for the scenes approved for production.
 - **Start orientation** and **Start full playtest** use existing FMV where available and stills with written dialogue for unfinished scenes. Keep campaign and playtest autosaves and manual saves separate. Room shortcuts use the same media and leave both playthroughs alone. Keep testing instructions out of the orientation script.
 - Use Facilities as the interface reference. Keep controls consistent across rooms, reveal hotspot labels on hover or keyboard focus, and use first names for staff. Keep the player’s own office fully enclosed and windowless, with a door, phone, paperwork, and fax. Keep the corridor along the office wall windowless. Show the player’s chair in the entrance shot and orient the desk items toward it. Keep the space across the desk clear of chairs in the seated view.
 - Open a dedicated computer view from each workstation and keep the exercise and approval in the same session. Use the existing Windows-style desktop or green-screen mainframe styling as appropriate. Keep physical records in their paper readers.
 - Give every room an entrance shot and an **Enter** action that plays a short walk toward the doorway. Use the same camera angle on return visits and keep the hallway view empty if its occupant has departed. Save the player’s position at campaign entrances. Put conversations, records, and workstations on visible objects in the room. Use the game menu for persistent hints and notes.
 - Use sentence case for player-facing choices, including dropdown labels built from save data. Show the stock price in earnings reports after decisions. Keep the case’s separate paper clues and the player’s notes available where they are needed.
+- In the Boardroom finale, play June’s clips at their story cues and show the action panel at the bottom after playback. Let the credits advance automatically. The final card offers **Main menu**.
 
 ## Story and continuity
 
@@ -23,5 +24,6 @@ Use the [FMV room skill](.agents/skills/msv-fmv-room/SKILL.md) for campaign room
 ## State and pacing
 
 - Separate location from campaign progress. A return visit reads the recorded case and transfer. Only a new assignment opens an engine room and posts arrival costs. Preserve notes, signed decisions, evidence, departures, and quote history when resuming.
-- The required route targets at least two hours for a first-time player. Measure it in playtests and use the results to add useful clues, deductions, and room interactions. Automated playthroughs verify progression.
+- Generate variable clues and answers from the same saved puzzle seed. A save without a seed uses the original clues. Check two seeds and a save-and-load cycle after changing a puzzle.
+- The required route targets at least two hours for a first-time player. Measure it in playtests and use the results to add useful clues, deductions, and room interactions. Run the Node suite and verify the browser route when changing gameplay or presentation.
 - The accepted [campaign plan](https://chatgpt.com/space/page_e17ce8e048b8819180cdd756df12286e), [storyboard](https://chatgpt.com/space/page_de19ddd442c88191baa15b1ca4692fad), and [milestones](https://chatgpt.com/space/page_b3cb864f0c9481918c6f7c656e353a8c) record the agreed room list and narrative.

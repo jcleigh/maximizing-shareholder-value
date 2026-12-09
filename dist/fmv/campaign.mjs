@@ -66,7 +66,8 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   }
 
   function focusRoom() {
-    const target = !credits.hidden ? credits : !entranceActions.hidden ? entranceActions.firstElementChild :
+    const target = !credits.hidden ? (credits.querySelector(".credits-home") ?? credits) :
+      !entranceActions.hidden ? entranceActions.firstElementChild :
       !terminal.hidden ? terminalHeading : scene.hasAttribute("data-explore") ? scene : panel;
     target.focus({ preventScroll: true });
   }
@@ -944,12 +945,63 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   function showCredits() {
     idleLoop.setWaiting(false);
     credits.hidden = false;
-    meta("Credits", "Where are they now?", "");
+    const preview = !state.ending;
+    meta("Credits", preview ? "Final credits" : "Where are they now?", "");
     setStatus("");
-    const cards = creditsUpdates(state.ending, state.departures);
+    const cards = preview ? [] : creditsUpdates(state.ending, state.departures);
     const preload = new Image();
     let timer;
+
+    function showFarewell() {
+      const card = element("article", null, "credits-title credits-end credits-farewell");
+      const footer = element("footer", null, "scene-actions credits-actions");
+      const home = element("a", "Main menu", "credits-home");
+      home.href = "../";
+      footer.hidden = true;
+      footer.append(home);
+      card.append(element("h2", "Thank you for playing!"), footer);
+      credits.replaceChildren(card);
+      timer = setTimeout(() => {
+        footer.hidden = false;
+        home.focus({ preventScroll: true });
+      }, 1000);
+    }
+
+    function rollCredits() {
+      const card = element("article", null, "credits-roll credits-end");
+      const track = element("div", null, "credits-roll-track");
+      const production = element("div", null, "credits-roll-group");
+      const repository = element("a", "GitHub repository");
+      repository.href = "https://github.com/jcleigh/maximizing-shareholder-value";
+      repository.target = "_blank";
+      repository.rel = "noopener";
+      production.append(element("h3", "Created with"), element("p", "Open AI Codex and Google Flow"), repository);
+      const attribution = element("div", null, "credits-roll-group");
+      const license = element("a", "SIL Open Font License 1.1");
+      license.href = "fonts/VT323-OFL.txt";
+      license.target = "_blank";
+      license.rel = "noopener";
+      attribution.append(
+        element("h3", "Open-source font"),
+        element("p", "VT323 © 2011 The VT323 Project Authors"),
+        license,
+      );
+      track.append(
+        element("h2", "Maximizing Shareholder Value"),
+        production,
+        attribution,
+        element("p", "©2026 Jordan Cleigh. All rights reserved.", "credits-copyright"),
+      );
+      track.addEventListener("animationend", showFarewell, { once: true });
+      card.append(track);
+      credits.replaceChildren(card);
+    }
+
     function showCard(index) {
+      if (index > cards.length) {
+        rollCredits();
+        return;
+      }
       const person = cards[index - 1];
       const shot = element("article", null, person ? "credits-shot" : "credits-title");
       let duration;
@@ -961,27 +1013,21 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
         caption.append(element("h2", person.name), element("p", person.update));
         shot.append(portrait, caption);
         duration = Math.max(6500, 2400 + person.update.split(/\s+/).length * 260);
-      } else if (index === 0) {
+      } else {
         shot.classList.add("credits-intro");
         shot.append(element("h2", "Where are they now?"), element("p", "Six months later"));
         duration = 3600;
-      } else {
-        shot.classList.add("credits-end");
-        const home = element("a", "Main menu");
-        home.href = "../";
-        shot.append(element("h2", "Maximizing Shareholder Value"), element("p", "Thank you for playing!"), home);
       }
       if (cards[index]) preload.src = "media/" + cards[index].portrait;
       credits.replaceChildren(shot);
-      if (duration) timer = setTimeout(() => showCard(index + 1), duration);
-      else shot.querySelector("a").focus({ preventScroll: true });
+      timer = setTimeout(() => showCard(index + 1), duration);
     }
 
     stopCredits = () => {
       clearTimeout(timer);
       credits.hidden = true;
     };
-    showCard(0);
+    showCard(preview ? 1 : 0);
   }
 
   function renderEntrance() {
