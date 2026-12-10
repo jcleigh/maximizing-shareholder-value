@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Investigate Apex’s departments in a 1997 first-person executive orientation tape.">
+  <title>Facilities · Maximizing Shareholder Value</title>
+  <link rel="stylesheet" href="scene.css?v=48">
+  <link rel="stylesheet" href="campaign.css?v=20">
+  <link rel="stylesheet" href="save-slots.css">
+  <script type="module" src="facilities.mjs?v=134"></script>
+</head>
+<body>
+  <main class="deck">
+    <div id="department-scene" class="scene">
+      <div id="scene-workspace" class="scene-workspace">
+        <div class="player-frame">
+          <div id="player-menu" class="player-menu">
+            <button id="player-menu-toggle" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="player-menu-panel"><span aria-hidden="true">☰</span></button>
+            <div id="player-menu-panel" class="osd-panel" hidden>
+              <div class="menu-context">
+                <h1 id="department-name">Facilities</h1>
+                <p id="department-case">Preventive Maintenance</p>
+                <p id="assignment"></p>
+                <p id="case-status" role="status"></p>
+                <p id="fullscreen-status" role="status" hidden></p>
+              </div>
+              <div class="menu-actions">
+                <button id="save-game" type="button" hidden>Save game</button>
+                <button id="load-game" type="button" disabled hidden>Load game</button>
+                <button id="restart" type="button">Restart Facilities</button>
+                <a href="../">Main menu</a>
+                <button id="fullscreen" type="button" hidden>Full screen</button>
+                <button id="campaign-notes" type="button" data-post-it aria-controls="post-it" aria-expanded="false" hidden>My notes</button>
+              </div>
+            </div>
+          </div>
+          <p id="campaign-save-status" class="save-notice" role="status"></p>
+          <div class="monitor">
+            <div class="tape-picture">
+              <section id="campaign-view" class="view campaign-view" aria-label="Campaign" tabindex="-1" hidden>
+                <img id="campaign-image" alt="">
+                <video id="campaign-idle" class="scene-idle" muted loop playsinline preload="none" aria-hidden="true"></video>
+                <div id="campaign-hotspots"></div>
+                <section id="campaign-terminal" class="view terminal-view" aria-labelledby="campaign-terminal-heading" hidden>
+                  <div class="terminal-window">
+                    <header class="terminal-titlebar"><h2 id="campaign-terminal-heading" tabindex="-1"></h2></header>
+                  </div>
+                </section>
+                <section id="campaign-credits" class="campaign-credits" aria-label="Ending credits" tabindex="-1" hidden></section>
+                <section id="campaign-reader" class="campaign-reader" aria-labelledby="campaign-reader-heading" hidden>
+                  <header>
+                    <h2 id="campaign-reader-heading" tabindex="-1"></h2>
+                    <button id="campaign-close" type="button">Close</button>
+                  </header>
+                  <div id="campaign-reader-body"></div>
+                </section>
+                <div id="campaign-panel" class="campaign-panel" tabindex="-1">
+                  <p id="campaign-status" role="status"></p>
+                  <div class="campaign-actions">
+                    <div id="campaign-buttons"></div>
+                    <button type="button" data-post-it aria-controls="post-it" aria-expanded="false">My notes</button>
+                  </div>
+                </div>
+              </section>
+              <div id="orientation-view" class="view" hidden>
+                <img id="orientation-still" src="media/orientation.jpg" alt="Apex Business Systems orientation title card" hidden>
+                <video id="orientation-tape" aria-label="Apex new employee orientation tape" poster="media/orientation.jpg" playsinline preload="none">
+                  <track kind="captions" srclang="en" label="English">
+                </video>
+                <div id="orientation-caption" class="tape-caption" lang="en" hidden><span></span></div>
+              </div>
+              <div id="entrance-view" class="view">
+                <img id="entrance-still" alt="" hidden>
+                <video id="entrance" aria-label="Entering the Facilities office" playsinline muted preload="none"></video>
+              </div>
+              <div id="office-view" class="view" role="group" aria-label="Office" tabindex="-1" hidden>
+                <img id="office-image" src="media/facilities-office.jpg" alt="Marlene sits at her desk beside a CRT terminal and a tray of paperwork.">
+                <video id="office-idle" class="scene-idle" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <button type="button" class="hotspot marlene" id="talk"><span>Talk to Marlene</span></button>
+                <button type="button" class="hotspot records" id="look-at-records"><span>Inspect records</span></button>
+                <button type="button" class="hotspot terminal" id="terminal" data-terminal><span>Open decision terminal</span></button>
+                <button type="button" class="hotspot schedule-hotspot" id="open-shift-board" hidden><span>Inspect shift board</span></button>
+                <button type="button" class="hotspot release-hotspot" id="open-release-checklist" hidden><span>Use release stamps</span></button>
+              </div>
+              <div id="records-view" class="view" hidden>
+                <img id="records-image" src="media/facilities-records.jpg" alt="A burgundy call log, renewal forms, and a notepad with a pen on the desk.">
+                <button type="button" class="hotspot notes-hotspot" data-post-it="open" aria-controls="post-it" aria-expanded="false"><span>My notes</span></button>
+                <button type="button" class="hotspot log" data-source="2"><span>Read call log</span></button>
+                <button type="button" class="hotspot renewal" data-source="1"><span>Read renewal</span></button>
+              </div>
+              <div id="conversation-view" class="view" hidden>
+                <img id="conversation-still" alt="" hidden>
+                <video id="opening" aria-label="Marlene introduces the maintenance renewal" playsinline preload="metadata">
+                  <track kind="captions" srclang="en" label="English">
+                </video>
+                <video id="followup" aria-label="Marlene explains which machines to cover" playsinline preload="none" hidden>
+                  <track kind="captions" srclang="en" label="English">
+                </video>
+                <video id="conversation-idle" class="scene-idle" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div id="tape-end-title" class="tape-end-title" hidden>The End</div>
+                <div id="tape-caption" class="tape-caption" lang="en" hidden><span></span></div>
+              </div>
+              <section id="dispatch-failure-view" class="view dispatch-failure" aria-label="Dispatch terminal" hidden>
+                <div class="dispatch-failure-screen">
+                  <p id="dispatch-error" role="alert" tabindex="-1">HOST LINK DOWN<br>DISPATCH TERMINAL OFFLINE</p>
+                </div>
+              </section>
+              <section id="shift-board-view" class="view shift-board-view" aria-labelledby="shift-board-title" hidden>
+                <form class="shift-board">
+                  <h2 id="shift-board-title" tabindex="-1">Relief shift schedule</h2>
+                  <p>Place each crew’s magnet in a two-hour window, then check the overlap.</p>
+                  <p id="shift-dispatch-note" class="shift-dispatch-note" hidden>Service Desk has no callout budget. The phone crew is also taking urgent dispatch calls.</p>
+                  <fieldset>
+                    <legend>Phones</legend>
+                    <div class="shift-slots">
+                      <button type="button" data-crew="phones" data-shift-start="4" aria-label="Phones, 4 to 6 p.m." aria-pressed="false"><span>4–6 p.m.</span><span class="shift-magnet" aria-hidden="true">Phones</span></button>
+                      <button type="button" data-crew="phones" data-shift-start="5" aria-label="Phones, 5 to 7 p.m." aria-pressed="false"><span>5–7 p.m.</span><span class="shift-magnet" aria-hidden="true">Phones</span></button>
+                      <button type="button" data-crew="phones" data-shift-start="6" aria-label="Phones, 6 to 8 p.m." aria-pressed="false"><span>6–8 p.m.</span><span class="shift-magnet" aria-hidden="true">Phones</span></button>
+                    </div>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Shipping log</legend>
+                    <div class="shift-slots">
+                      <button type="button" data-crew="shipping" data-shift-start="4" aria-label="Shipping log, 4 to 6 p.m." aria-pressed="false"><span>4–6 p.m.</span><span class="shift-magnet" aria-hidden="true">Shipping log</span></button>
+                      <button type="button" data-crew="shipping" data-shift-start="5" aria-label="Shipping log, 5 to 7 p.m." aria-pressed="false"><span>5–7 p.m.</span><span class="shift-magnet" aria-hidden="true">Shipping log</span></button>
+                      <button type="button" data-crew="shipping" data-shift-start="6" aria-label="Shipping log, 6 to 8 p.m." aria-pressed="false"><span>6–8 p.m.</span><span class="shift-magnet" aria-hidden="true">Shipping log</span></button>
+                    </div>
+                  </fieldset>
+                  <p class="shift-feedback" role="status"></p>
+                  <button type="submit" disabled>Check schedule</button>
+                </form>
+              </section>
+              <section id="release-checklist-view" class="view release-checklist-view" aria-labelledby="release-checklist-title" hidden>
+                <form id="release-checklist-form" class="shift-board release-checklist">
+                  <h2 id="release-checklist-title" tabindex="-1">Outbound release checklist</h2>
+                  <p>Stamp each carton, then verify the batch.</p>
+                  <fieldset>
+                    <legend>Sample cartons</legend>
+                  </fieldset>
+                  <p class="shift-feedback" role="status"></p>
+                  <button type="submit" disabled>Verify stamps</button>
+                </form>
+              </section>
+              <section id="outage-conversation-view" class="view" aria-label="Sandra reports the outage" hidden>
+                <img id="outage-still" alt="" data-src="media/sandra-followup.jpg?v=2">
+                <video id="outage-video" data-src="media/sandra-outage.mp4?v=2" data-restoration-src="media/sandra-restoration.mp4?v=2" aria-label="Sandra reports the recurring terminal failure" playsinline preload="none" hidden>
+                  <track kind="captions" srclang="en" label="Outage" data-src="media/sandra-outage.vtt">
+                  <track kind="captions" srclang="en" label="Restoration" data-src="media/sandra-restoration.vtt">
+                </video>
+                <video id="outage-idle" class="scene-idle" data-src="media/sandra-outage-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div id="outage-cc-text" class="tape-caption" lang="en" hidden><span></span></div>
+              </section>
+              <div id="it-entrance-view" class="view" hidden>
+                <img id="it-entrance-still" alt="The basement corridor outside IT" hidden>
+                <video id="it-entrance" aria-label="Walking down the basement corridor to IT" playsinline muted preload="none"></video>
+              </div>
+              <div id="it-office-view" class="view" role="group" aria-label="Basement IT office" tabindex="-1" hidden>
+                <img id="it-office-image" data-src="media/it-office.jpg?v=3" alt="Paul sits beside an incident log and a wiring diagram. Rows of mainframe cabinets fill the basement behind him.">
+                <img id="it-office-empty" data-src="media/it-office-empty.jpg" alt="Paul’s chair is empty. The incident log and wiring diagram are still on the desk." hidden>
+                <video id="it-office-idle" class="scene-idle" data-src="media/paul-office-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div class="mainframe-lamps" aria-hidden="true"></div>
+                <button type="button" class="hotspot it-talk" id="it-talk"><span>Talk to Paul</span></button>
+                <button type="button" class="hotspot it-log" id="it-log"><span>Read incident log</span></button>
+                <button type="button" class="hotspot it-map" id="it-map"><span>Read port chart</span></button>
+                <button type="button" class="hotspot it-rack" id="it-rack"><span>Inspect patch panel</span></button>
+              </div>
+              <section id="it-conversation-view" class="view" aria-label="Talk to Paul in basement IT" hidden>
+                <img id="it-conversation-image" data-src="media/paul-briefing.jpg" alt="">
+                <video id="paul-video" data-src="media/paul-briefing.mp4" aria-label="Paul explains the dispatch link fault" playsinline preload="none" hidden>
+                  <track kind="captions" srclang="en" label="English" data-src="media/paul-briefing.vtt">
+                </video>
+                <video id="paul-idle" class="scene-idle" data-src="media/paul-conversation-idle.mp4?v=2" aria-hidden="true" muted loop playsinline preload="none"></video>
+                <div id="paul-caption" class="tape-caption" lang="en" hidden><span></span></div>
+              </section>
+              <section id="it-panel-view" class="view terminal-view mainframe" aria-labelledby="it-panel-title" hidden>
+                <div class="terminal-window">
+                  <header class="terminal-titlebar"><h2 id="it-panel-title" tabindex="-1">Apex Data Center · Link diagnostic</h2></header>
+                  <form id="it-form" class="terminal-form">
+                    <div class="terminal-content" tabindex="0" aria-label="Patch panel">
+                      <h3>Basement rack 02</h3>
+                      <p id="it-requirements">Talk to Paul and compare the incident log with the port chart.</p>
+                      <p id="it-instruction" hidden>Find Sandra’s circuit ID in the incident log. Use the port chart to match it to a port, then test that port.</p>
+                      <fieldset id="it-ports" disabled>
+                        <legend>Reseat and test a port</legend>
+                        <div class="it-ports">
+                          <label><input type="radio" name="port" value="A1" required> A1</label>
+                          <label><input type="radio" name="port" value="A2"> A2</label>
+                          <label><input type="radio" name="port" value="A3"> A3</label>
+                          <label><input type="radio" name="port" value="B1"> B1</label>
+                          <label><input type="radio" name="port" value="B2"> B2</label>
+                          <label><input type="radio" name="port" value="B3"> B3</label>
+                        </div>
+                      </fieldset>
+                      <p id="it-feedback" role="status"></p>
+                    </div>
+                    <div class="terminal-buttons">
+                      <button id="it-test" type="submit" disabled>Test link</button>
+                      <button id="it-return" type="button" hidden>Go to Service Desk</button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+              <section id="terminal-view" class="view terminal-view" aria-labelledby="terminal-heading" hidden>
+                <div class="terminal-window">
+                  <header class="terminal-titlebar">
+                    <h2 id="terminal-heading" tabindex="-1">Apex Contract Approval</h2>
+                  </header>
+                  <form id="routing-form" class="terminal-form" hidden>
+                    <div class="terminal-content" tabindex="0" aria-label="Incoming service calls">
+                      <h3>One technician. Two calls.</h3>
+                      <div class="dispatch-tickets">
+                        <article><h4>Omaha · Repair</h4><p>Machine down. The branch is waiting for a response under its service agreement.</p></article>
+                        <article><h4>Raleigh · Installation</h4><p>One appointment remains today. If it slips, the branch must rebook.</p></article>
+                      </div>
+                      <p id="routing-requirements"></p>
+                      <p id="dispatch-restored" hidden>Connection restored. Choose a route and send the page.</p>
+                      <fieldset id="routing-options"><legend>Page the contractor</legend></fieldset>
+                    </div>
+                    <div class="terminal-buttons"><button id="page-technician" type="submit" disabled>Send page</button></div>
+                  </form>
+                  <form id="decision-form" class="terminal-form">
+                    <div class="terminal-content" tabindex="0" aria-label="Renewal options">
+                      <h3 id="terminal-case">Facilities maintenance renewal</h3>
+                      <p id="routing-summary" hidden></p>
+                      <p id="decision-requirements"></p>
+                      <fieldset>
+                        <legend id="decision-legend">Coverage option</legend>
+                        <div id="decision-options"></div>
+                      </fieldset>
+                    </div>
+                    <div class="terminal-buttons">
+                      <button id="sign-decision" type="submit" disabled>Sign decision</button>
+                    </div>
+                  </form>
+                  <section id="coverage-picker" class="coverage-picker" role="dialog" aria-labelledby="coverage-picker-title" hidden>
+                    <div class="picker-window">
+                      <header class="terminal-titlebar"><h3 id="coverage-picker-title" tabindex="-1">Select covered equipment</h3></header>
+                      <form id="coverage-form" class="terminal-form">
+                        <div class="terminal-content" tabindex="0" aria-label="Equipment list">
+                          <fieldset>
+                            <legend><span id="item-label">Asset tags</span> · <span id="coverage-count"></span></legend>
+                            <div class="asset-grid" id="asset-choices"></div>
+                          </fieldset>
+                        </div>
+                        <div>
+                          <p id="coverage-feedback" class="feedback" role="status"></p>
+                          <div class="terminal-buttons">
+                            <button id="cancel-coverage" type="button">Cancel</button>
+                            <button id="check-coverage" type="submit">Apply coverage</button>
+                          </div>
+                        </div>
+                      </form>
+                    </div>
+                  </section>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div id="orientation-actions" class="scene-actions" aria-label="Orientation controls" hidden>
+            <button id="orientation-play" type="button">Play</button>
+            <details id="orientation-transcript">
+              <summary>Transcript</summary>
+              <div class="osd-panel transport-panel">
+                <p>Welcome to Apex Business Systems. You’re our newest executive.</p>
+                <p>In each department, select a person to talk. Ask a follow-up when you can.</p>
+                <p>Open the records. Compare what you find, and jot down useful clues in My Notes.</p>
+                <p>When you’re ready, use the department computer to sign your decision.</p>
+                <p>Your earnings report shows what happened and how the decision moved Apex’s share price.</p>
+                <p>Your first assignment is Facilities.</p>
+              </div>
+            </details>
+            <button id="orientation-cc" type="button" aria-pressed="false" aria-label="Orientation captions">CC</button>
+            <button id="skip-orientation" type="button" aria-label="Skip orientation">Skip</button>
+          </div>
+          <div id="campaign-entrance-actions" class="scene-actions entrance-actions" hidden></div>
+          <div id="campaign-vacant-actions" class="scene-actions" hidden></div>
+          <div id="campaign-terminal-actions" class="scene-actions" hidden>
+            <button id="leave-campaign-terminal" class="scene-back" type="button"><span aria-hidden="true">←</span> Back to office</button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
+          <div id="entrance-actions" class="scene-actions entrance-actions">
+            <button id="enter" class="entrance-primary" type="button">Enter Facilities</button>
+            <button id="skip-entrance" type="button" hidden>Skip entrance</button>
+          </div>
+          <div id="records-actions" class="scene-actions" hidden>
+            <button id="leave-records" class="scene-back" type="button"><span aria-hidden="true">←</span> Back to office</button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+            <button id="records-terminal" data-terminal type="button">Decision terminal</button>
+          </div>
+          <div id="terminal-actions" class="scene-actions" hidden>
+            <button id="leave-terminal" class="scene-back" type="button"><span aria-hidden="true">←</span> <span id="terminal-return-label">Back to office</span></button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
+          <div id="shift-board-actions" class="scene-actions" hidden>
+            <button id="leave-shift-board" class="scene-back" type="button"><span aria-hidden="true">←</span> <span id="shift-board-return-label">Back to office</span></button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
+          <div id="release-checklist-actions" class="scene-actions" hidden>
+            <button id="leave-release-checklist" class="scene-back" type="button"><span aria-hidden="true">←</span> <span id="release-checklist-return-label">Back to office</span></button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
+          <div id="outage-actions" class="conversation-extras" hidden>
+            <div class="scene-actions dialogue-actions" role="group" aria-label="Conversation actions">
+              <button id="leave-restoration" class="scene-back" type="button" aria-label="Back to office" hidden><span aria-hidden="true">←</span> Back<span class="back-destination"> to office</span></button>
+              <details id="outage-playback" name="outage-tools" hidden>
+                <summary id="outage-playback-toggle">Playback</summary>
+                <div class="osd-panel transport-panel tape-controls" role="group" aria-label="Tape controls">
+                  <div class="tape-buttons">
+                    <button id="outage-play" class="tape-play" type="button">▶ Play</button>
+                    <button id="outage-rewind" type="button"><span aria-hidden="true">◀◀</span> Rewind</button>
+                    <button id="outage-mute" type="button" aria-pressed="false">Mute</button>
+                    <button id="outage-cc" type="button" aria-pressed="false" aria-label="Captions">CC</button>
+                  </div>
+                  <span id="outage-counter" class="tape-counter">00:00 / --:--</span>
+                </div>
+              </details>
+              <details id="outage-transcript" name="outage-tools">
+                <summary>Transcript</summary>
+                <div id="outage-caption" class="osd-panel transport-panel transcript-panel">
+                  <p id="outage-line">There it goes again. I’ve called IT three times, and nobody’s come up. Would you go down to the basement and send me a tech?</p>
+                  <p id="restoration-line" hidden>Paul swapped the lead, and we’re back online. Thank you for going down there. You and Paul saved me a whole afternoon.</p>
+                </div>
+              </details>
+            </div>
+            <button id="go-to-it" class="dialogue-continue" type="button">Go to IT</button>
+          </div>
+          <div id="it-entrance-actions" class="scene-actions entrance-actions" hidden>
+            <button id="enter-it" class="entrance-primary" type="button">Enter IT</button>
+            <button id="skip-it-entrance" type="button" hidden>Skip entrance</button>
+          </div>
+          <div id="it-office-actions" class="scene-actions" hidden>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+            <button id="it-open-panel" type="button" hidden>Inspect patch panel</button>
+            <button id="it-office-return" type="button" hidden>Go to Service Desk</button>
+          </div>
+          <div id="it-conversation-actions" class="conversation-extras" hidden>
+            <div class="scene-actions dialogue-actions" role="group" aria-label="Conversation actions">
+              <button id="leave-it-conversation" class="scene-back" type="button" aria-label="Back to office"><span aria-hidden="true">←</span> Back<span class="back-destination"> to office</span></button>
+              <details id="paul-playback" name="paul-tools">
+                <summary>Playback</summary>
+                <div class="osd-panel transport-panel tape-controls" role="group" aria-label="Tape controls">
+                  <div class="tape-buttons">
+                    <button id="paul-play" class="tape-play" type="button">▶ Play</button>
+                    <button id="paul-rewind" type="button"><span aria-hidden="true">◀◀</span> Rewind</button>
+                    <button id="paul-mute" type="button" aria-pressed="false">Mute</button>
+                    <button id="paul-cc" type="button" aria-pressed="false" aria-label="Captions">CC</button>
+                  </div>
+                  <span id="paul-counter" class="tape-counter">00:00 / --:--</span>
+                </div>
+              </details>
+              <details id="paul-transcript" name="paul-tools">
+                <summary>Transcript</summary>
+                <div class="osd-panel transport-panel transcript-panel">
+                  <p>Sandra called? The mainframe’s fine. Dispatch drops when somebody nudges that old patch lead.</p>
+                  <p>The log has her circuit ID. Match it to the rack chart and we’ll test that port. I’ll head up with a spare lead once we have a link.</p>
+                </div>
+              </details>
+            </div>
+          </div>
+          <div id="it-panel-actions" class="scene-actions" hidden>
+            <button id="it-back" class="scene-back" type="button"><span aria-hidden="true">←</span> Back to office</button>
+            <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+          </div>
+          <div id="conversation-actions" class="conversation-extras" hidden>
+            <div class="scene-actions dialogue-actions" role="group" aria-label="Conversation actions">
+              <button id="leave-conversation" class="scene-back" type="button" aria-label="Back to office"><span aria-hidden="true">←</span> Back<span class="back-destination"> to office</span></button>
+              <details id="playback" name="conversation-tools">
+                <summary>Playback</summary>
+                <div class="osd-panel transport-panel tape-controls" role="group" aria-label="Tape controls">
+                  <div class="tape-buttons">
+                    <button id="tape-play" class="tape-play" type="button"><span id="tape-symbol" aria-hidden="true">▶</span> <span id="tape-label">Play</span></button>
+                    <button id="tape-rewind" type="button"><span aria-hidden="true">◀◀</span> Rewind</button>
+                    <button id="tape-mute" type="button" aria-pressed="false">Mute</button>
+                    <button id="tape-captions" type="button" aria-pressed="false" aria-label="Captions">CC</button>
+                    <button id="start" type="button">Replay introduction</button>
+                  </div>
+                  <span id="tape-counter" class="tape-counter">00:00 / --:--</span>
+                </div>
+              </details>
+              <details id="transcript" name="conversation-tools">
+                <summary>Transcript</summary>
+                <div class="osd-panel transport-panel transcript-panel">
+                  <p id="opening-copy">The vendor brings in parts overnight. Our tech can fix most jams. Two branches run those machines all night printing service orders. Nobody asked us which machines were critical.</p>
+                  <div id="answer" hidden>
+                    <p><strong id="followup-question">Which machines would you keep covered?</strong></p>
+                    <p id="followup-copy">Keep the six busiest machines covered. Outside the plan, every callout needs a purchase order.</p>
+                  </div>
+                </div>
+              </details>
+            </div>
+            <button id="question" class="dialogue-continue" type="button" disabled hidden>Which machines would you keep covered?</button>
+            <p id="status" class="message" role="status" hidden></p>
+          </div>
+          <section id="completion" class="completion" aria-labelledby="completion-heading" hidden>
+            <div class="completion-card">
+              <div id="report-content" class="report-content">
+                <p class="report-department">Apex · <span id="completion-department"></span></p>
+                <h2 id="completion-heading" tabindex="-1">Earnings report</h2>
+                <dl class="report-quotes" aria-label="Share price">
+                  <div><dt>Opening price</dt><dd id="completion-opening"></dd></div>
+                  <div><dt>Closing price</dt><dd id="completion-price"></dd></div>
+                </dl>
+                <div id="completion-events" class="report-events" hidden></div>
+                <div class="report-decision">
+                  <h3 id="completion-decision"></h3>
+                  <span id="completion-impact" class="report-impact"></span>
+                </div>
+                <p id="completion-result"></p>
+              </div>
+              <div class="controls">
+                <button id="next-department" type="button" hidden>Continue to Purchasing</button>
+                <a href="../">Main menu</a>
+              </div>
+            </div>
+          </section>
+        </div>
+        <aside id="post-it" class="post-it" hidden>
+          <label for="post-it-text">My notes</label>
+          <textarea id="post-it-text" rows="9" placeholder="Branch, machine, asset tag…" spellcheck="false"></textarea>
+        </aside>
+      </div>
+    </div>
+
+    <dialog id="renewal-dialog" class="paper-dialog renewal-dialog" aria-labelledby="renewal-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Renewal form">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead">
+              <p>Midwest Equipment Service</p>
+              <h2 id="renewal-title" tabindex="-1">Maintenance renewal</h2>
+            </header>
+            <dl class="renewal-fields">
+              <div><dt>Customer</dt><dd>Apex Business Systems</dd></div>
+              <div><dt>Department</dt><dd>Facilities</dd></div>
+              <div><dt>Service term</dt><dd>Quarterly</dd></div>
+            </dl>
+            <p id="renewal-copy"></p>
+            <table>
+              <caption>Equipment schedule</caption>
+              <thead><tr><th scope="col">Asset tag</th><th scope="col">Branch</th><th scope="col">Machine</th></tr></thead>
+              <tbody id="vendor-schedule"></tbody>
+            </table>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="log-dialog" class="paper-dialog log-dialog" aria-labelledby="log-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Open service ledger">
+          <article class="document ledger">
+            <header class="ledger-title">
+              <p>Apex Facilities</p>
+              <h2 id="log-title" tabindex="-1">Service call log</h2>
+              <p>April–June 1997</p>
+            </header>
+            <div class="ledger-entries">
+              <table>
+                <caption>Urgent service calls</caption>
+                <thead><tr><th scope="col">Date</th><th scope="col">Branch</th><th scope="col">Machine</th><th scope="col">Shift</th><th scope="col">Calls</th></tr></thead>
+                <tbody id="call-log"></tbody>
+              </table>
+            </div>
+            <aside class="ledger-note">
+              <h3>Quarter-end note</h3>
+              <p id="log-copy"></p>
+            </aside>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="fax-dialog" class="paper-dialog renewal-dialog" aria-labelledby="fax-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Distributor fax">
+          <article class="document renewal-form fax-sheet">
+            <header class="renewal-letterhead">
+              <p>Heartland Parts Distribution</p>
+              <h2 id="fax-title" tabindex="-1">Purchase offer</h2>
+            </header>
+            <dl class="renewal-fields">
+              <div><dt>To</dt><dd>Ken, Apex Purchasing</dd></div>
+              <div><dt>Payment</dt><dd>Same-day wire</dd></div>
+              <div><dt>Pickup cutoff</dt><dd>5:00 p.m.</dd></div>
+            </dl>
+            <p>We’ll take the whole lot at the quoted price. For a partial sale, we’ll take only the discontinued models listed here. Mark the matching bins on your release sheet.</p>
+            <table>
+              <caption>Models eligible for partial sale</caption>
+              <thead><tr><th scope="col">Model</th><th scope="col">Description</th></tr></thead>
+              <tbody id="fax-models"></tbody>
+            </table>
+            <aside id="purchasing-fax-note" class="margin-note" hidden>With maintenance canceled, selling the service spares could put Omaha outside its response deadline. — Ken</aside>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="aging-dialog" class="paper-dialog renewal-dialog" aria-labelledby="aging-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Inventory aging report">
+          <article class="document renewal-form stock-printout">
+            <header class="renewal-letterhead">
+              <p>Apex Purchasing · Parts cage</p>
+              <h2 id="aging-title" tabindex="-1">Inventory aging report</h2>
+            </header>
+            <p id="aging-copy"></p>
+            <table>
+              <caption>Lots in the distributor’s offer</caption>
+              <thead><tr><th scope="col">Bin</th><th scope="col">Model</th><th scope="col">Description</th><th scope="col">Last issue</th></tr></thead>
+              <tbody id="inventory-lots"></tbody>
+            </table>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="payroll-dialog" class="paper-dialog renewal-dialog" aria-labelledby="payroll-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Weekly payroll">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Personnel</p><h2 id="payroll-title" tabindex="-1">Weekly payroll</h2></header>
+            <p>Current evening overlap runs 4–8 p.m. Four hourly staff are assigned to two crews.</p>
+            <dl class="renewal-fields">
+              <div><dt>Phones</dt><dd>Two staff · 4 hours each</dd></div>
+              <div><dt>Shipping log</dt><dd>Two staff · 4 hours each</dd></div>
+              <div><dt>Current overlap</dt><dd>16 staff-hours per evening</dd></div>
+              <div><dt>Trial allowance</dt><dd>8 staff-hours per evening</dd></div>
+            </dl>
+            <p>Keep both crews. Each crew’s two hours must be consecutive and within the existing overlap.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="call-volume-dialog" class="paper-dialog call-volume-dialog" aria-labelledby="call-volume-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Call-volume printout">
+          <article class="document call-volume-sheet">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Friday desk tally</p><h2 id="call-volume-title" tabindex="-1">Call-volume printout</h2></header>
+            <table>
+              <thead><tr><th scope="col">Hour</th><th scope="col">Incoming calls</th><th scope="col">Waiting on dispatch</th></tr></thead>
+              <tbody id="relief-call-counts">
+                <tr><th scope="row">4–5 p.m.</th><td>24</td><td>9</td></tr>
+                <tr><th scope="row">5–6 p.m.</th><td>18</td><td>16</td></tr>
+                <tr><th scope="row">6–7 p.m.</th><td>5</td><td>2</td></tr>
+                <tr><th scope="row">7–8 p.m.</th><td>3</td><td>1</td></tr>
+              </tbody>
+            </table>
+            <p id="relief-shipping-note" class="margin-note">Shipping starts matching orders to the log at 4 p.m. The dispatch pickup is at 6 p.m. Leave both hours for reconciliation and handoff.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="dock-manifest-dialog" class="paper-dialog renewal-dialog" aria-labelledby="dock-manifest-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Shipping manifest">
+          <article class="document renewal-form dock-manifest">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Shipping copy</p><h2 id="dock-manifest-title" tabindex="-1">Outbound manifest</h2></header>
+            <table>
+              <caption>Friday sample batch</caption>
+              <thead><tr><th scope="col">Carton</th><th scope="col">Branch</th><th scope="col">Serial</th><th scope="col">Handoff</th></tr></thead>
+              <tbody id="dock-manifest-rows"></tbody>
+            </table>
+            <p id="dock-handoff-note" class="margin-note" hidden>The relief shift was cut. The Raleigh carton’s handoff line is still unsigned.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="dock-labels-dialog" class="paper-dialog renewal-dialog" aria-labelledby="dock-labels-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Carton labels">
+          <article class="document renewal-form dock-labels">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Outbound bay</p><h2 id="dock-labels-title" tabindex="-1">Carton labels</h2></header>
+            <ul id="dock-label-list"></ul>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="backup-dialog" class="paper-dialog renewal-dialog" aria-labelledby="backup-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Contractor fax">
+          <article class="document renewal-form fax-sheet">
+            <header class="renewal-letterhead">
+              <p>Midwest Equipment Service · Dispatch fax</p>
+              <h2 id="backup-title" tabindex="-1">Backup coverage quote</h2>
+            </header>
+            <dl class="renewal-fields">
+              <div><dt>To</dt><dd>Sandra</dd></div>
+              <div><dt>Field staff</dt><dd>One technician</dd></div>
+              <div><dt>Availability</dt><dd>One branch before close</dd></div>
+            </dl>
+            <p id="backup-copy"></p>
+            <p>Choose which branch gets today’s slot. Raleigh’s install can be moved to next week.</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="sla-dialog" class="paper-dialog renewal-dialog" aria-labelledby="sla-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Client service agreement">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead">
+              <p>Apex Business Systems · Branch services</p>
+              <h2 id="sla-title" tabindex="-1">Client service agreement</h2>
+            </header>
+            <p id="sla-copy"></p>
+            <aside class="margin-note" id="dispatch-coverage"></aside>
+            <section id="dispatch-notices" hidden>
+              <h3>Omaha incident notes</h3>
+              <ul id="dispatch-notice-list"></ul>
+            </section>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="it-log-dialog" class="paper-dialog renewal-dialog" aria-labelledby="it-log-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Incident log">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead"><p>Apex Business Systems · IT operations</p><h2 id="it-log-title" tabindex="-1">Incident log</h2></header>
+            <ul>
+              <li>D-08 · Shipping label printer · Closed.</li>
+              <li><span id="it-dispatch-circuit">D-12</span> · Sandra, Service Desk dispatch · Third call this week. Display goes dark mid-session.</li>
+              <li>D-20 · Training room terminal · Closed.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="it-map-dialog" class="paper-dialog renewal-dialog" aria-labelledby="it-map-title">
+      <form class="paper-tools" method="dialog">
+        <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
+        <button type="submit">Put back</button>
+      </form>
+      <div class="paper-spread">
+        <div class="record-body" tabindex="0" aria-label="Rack 02 port chart">
+          <article class="document renewal-form">
+            <header class="renewal-letterhead"><p>Apex Business Systems · Basement rack 02</p><h2 id="it-map-title" tabindex="-1">Port chart</h2></header>
+            <table class="it-port-chart">
+              <thead><tr><th scope="col">Rack row</th><th scope="col">Port 1</th><th scope="col">Port 2</th><th scope="col">Port 3</th></tr></thead>
+              <tbody id="it-port-circuits">
+                <tr><th scope="row">A</th><td>D-08</td><td>D-05</td><td>D-14</td></tr>
+                <tr><th scope="row">B</th><td>D-20</td><td>D-17</td><td>D-12</td></tr>
+              </tbody>
+            </table>
+          </article>
+        </div>
+      </div>
+    </dialog>
+  </main>
+</body>
+</html>

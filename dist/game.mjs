@@ -1,4 +1,4 @@
-import { modules } from "./cases.mjs";
+import { modules } from "./cases.mjs?v=4";
 import { extras } from "./extras.mjs";
 import { exposures, triage } from "./exposure.mjs";
 import { makeTermination, REASON_LIMIT } from "./personnel.mjs";
@@ -31,7 +31,7 @@ const forecastableCosts = [
 
 export function newRun(profile = Math.floor(Math.random() * QUARTER_PROFILES), personnelSeed = Math.floor(Math.random() * 0x100000000)) {
   return {
-    profile, personnelSeed, conditions: quarterConditions(profile), price: 2400, initialPrice: 2400, moduleIndex: 0, caseIndex: 0,
+    profile, personnelSeed, puzzleSeed: personnelSeed, conditions: quarterConditions(profile), price: 2400, initialPrice: 2400, moduleIndex: 0, caseIndex: 0,
     ledger: [], memos: [], flags: new Set(), discoveries: new Map(), terminations: [], closed: false
   };
 }
@@ -165,10 +165,12 @@ export function resolveExtra(room, index) {
   return true;
 }
 
-export function readSource(room, index) {
+export function readSource(room, index, { chargeReview = true } = {}) {
   const source = room.file.sources[index];
   if (!source || room.run.closed || (index === 0 && room.termination)) return;
-  post(room.run, room.reviewed.has(index) ? -1 : -6, index === 0 ? "Staff consultation" : "Records review");
+  if (chargeReview) {
+    post(room.run, room.reviewed.has(index) ? -1 : -6, index === 0 ? "Staff consultation" : "Records review");
+  }
   room.reviewed.add(index);
   return source;
 }

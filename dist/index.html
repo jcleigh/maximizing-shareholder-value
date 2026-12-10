@@ -3,48 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A playable 1997 executive orientation tape.">
+  <meta name="description" content="A first-person FMV adventure set inside a 1997 corporate orientation tape.">
   <title>Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="audio/tracks.js"></script>
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="menu.css?v=11">
+  <link rel="stylesheet" href="fmv/save-slots.css">
 </head>
 <body>
-  <main class="deck" aria-label="Apex Business Systems executive training">
-    <header class="deck-header"><span class="brand"><b class="mark" aria-hidden="true">▲</b> Apex Business Systems</span><span>Executive Development · 1997</span></header>
-    <section class="monitor" aria-label="Training monitor">
-      <canvas id="arena" width="960" height="576" aria-label="Department floor map"></canvas>
-      <div class="tape-label" id="tape-label" aria-hidden="true"><span>▶ PLAY</span><span>SP</span></div>
-      <div id="hud" class="hud" hidden>
-        <div class="quote"><span>APEX <small>ASE · AMERICAN STOCK EXCHANGE</small></span><strong id="price">$24.00</strong><span id="quote-event"></span></div>
-        <div class="case-status"><span id="location"></span><span id="clock"></span><span id="case-status"></span></div>
-      </div>
-      <section id="dossier" class="dossier" role="dialog" aria-modal="true" aria-labelledby="dossier-title" hidden>
-        <div class="dossier-card">
-          <div class="dossier-header"><span id="dossier-kicker"></span><button id="dossier-close" class="secondary">Close</button></div>
-          <div class="dossier-body">
-            <h2 id="dossier-title"></h2>
-            <div id="dossier-copy"></div>
-            <div id="dossier-actions" class="dossier-actions"></div>
+  <main class="orientation" aria-labelledby="game-title">
+    <div class="orientation-picture" aria-hidden="true"></div>
+    <div class="orientation-content">
+      <p class="masthead"><span aria-hidden="true">▲</span> Apex Business Systems <span class="masthead-year">· 1997</span></p>
+      <h1 id="game-title">Maximizing<br>Shareholder Value</h1>
+      <p class="premise">A first-person FMV adventure. You’re Apex’s newest executive, and every decision you sign moves the stock price.</p>
+
+      <a class="start" href="fmv/?orientation=1"><span aria-hidden="true">▶</span> Start orientation</a>
+      <a class="start" id="resume-campaign" href="fmv/?resume=auto" hidden>Continue campaign</a>
+      <a class="start" id="load-campaign" href="fmv/?resume=manual" hidden>Load saved game</a>
+
+      <button type="button" id="toggle-room-testing" class="room-toggle" aria-label="Room testing" aria-controls="room-testing" aria-expanded="false">π</button>
+      <div class="room-disclosure">
+        <hr class="room-divider">
+        <nav id="room-testing" class="room-links" aria-labelledby="test-rooms" hidden>
+          <h2 id="test-rooms">Room testing</h2>
+          <div class="playtest-actions">
+            <a href="fmv/?orientation=1&amp;playtest=1">Start full playtest</a>
+            <a id="resume-playtest" href="fmv/?resume=auto&amp;playtest=1" hidden>Continue playtest</a>
+            <a id="load-playtest" href="fmv/?resume=manual&amp;playtest=1" hidden>Load saved playtest</a>
           </div>
-        </div>
-      </section>
-      <div id="feed" class="feed" hidden></div>
-      <div id="prompt" class="prompt" hidden></div>
-      <div id="screen" class="screen">
-        <div class="tape-card">
-          <p class="tape-kicker" id="screen-kicker">New hire orientation · Volume 01</p>
-          <h1 id="screen-title">Maximizing<br>Shareholder<br>Value</h1>
-          <p id="screen-copy">Welcome to Apex. Every action you take affects the stock price. Unapproved optimism will be billed to your department.</p>
-          <div class="screen-actions"><button id="primary">Play training tape</button><button id="secondary" class="secondary" hidden>Restart tape</button></div>
-        </div>
+          <ul class="test-room-list">
+            <li><a href="fmv/">Facilities</a></li>
+            <li><a href="fmv/?department=purchasing">Purchasing</a></li>
+            <li><a href="fmv/?department=service-desk">Service Desk</a></li>
+            <li><a href="fmv/?department=it">IT</a></li>
+            <li><a href="fmv/?department=personnel">Personnel</a></li>
+            <li><a href="fmv/?department=operations">Operations</a></li>
+            <li><a href="fmv/?department=campaign">Executive Office</a></li>
+            <li><a href="fmv/?department=training">Training</a></li>
+            <li><a href="fmv/?department=hr-records">HR Records</a></li>
+            <li><a href="fmv/?department=account-services">Account Services</a></li>
+            <li><a href="fmv/?department=finance">Finance</a></li>
+            <li><a href="fmv/?department=boardroom-case">Boardroom</a></li>
+            <li><a href="fmv/?department=boardroom">Boardroom finale</a></li>
+            <li><a href="fmv/?department=credits">Credits</a></li>
+          </ul>
+        </nav>
       </div>
-      <div class="scanlines" aria-hidden="true"></div>
-    </section>
-    <footer class="deck-footer">
-      <div class="controls" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Walk</span><span><kbd>E</kbd> Interact</span><span><kbd>N</kbd> Case notes</span><span><kbd>Esc</kbd> Pause / close</span></div>
-      <div class="transport"><button id="notes" class="secondary" disabled>Case notes</button><button id="pause" class="secondary" disabled>Pause</button><details><summary>Audio</summary><div class="audio-panel"><label>Music <input id="music" type="range" min="0" max="100" value="55"></label><label>Effects <input id="effects" type="range" min="0" max="100" value="45"></label></div></details></div>
-    </footer>
+    </div>
   </main>
+  <script type="module">
+    import { hasManualSaves, loadSave } from "./fmv/campaign-state.mjs?v=5";
+    import { createSaveSlotPicker, slotResumeQuery } from "./fmv/save-slot-picker.mjs";
+
+    const roomToggle = document.querySelector("#toggle-room-testing");
+    const roomTesting = document.querySelector("#room-testing");
+    roomToggle.addEventListener("click", () => {
+      roomTesting.hidden = !roomTesting.hidden;
+      roomToggle.setAttribute("aria-expanded", String(!roomTesting.hidden));
+    });
+
+    const slotPicker = createSaveSlotPicker();
+    for (const [id, playtest] of [["load-campaign", false], ["load-playtest", true]]) {
+      document.querySelector("#" + id).addEventListener("click", event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        slotPicker.open({
+          mode: "load", playtest,
+          onSelect(slot, save) {
+            if (!save) return false;
+            location.href = "fmv/" + slotResumeQuery(slot, playtest, save);
+          },
+        });
+      });
+    }
+
+    function refreshSaves() {
+      document.querySelector("#resume-campaign").hidden = !loadSave();
+      document.querySelector("#load-campaign").hidden = !hasManualSaves(false);
+      document.querySelector("#resume-playtest").hidden = !loadSave({ playtest: true });
+      document.querySelector("#load-playtest").hidden = !hasManualSaves(true);
+    }
+    refreshSaves();
+    window.addEventListener("pageshow", refreshSaves);
+    window.addEventListener("storage", refreshSaves);
+  </script>
 </body>
 </html>
