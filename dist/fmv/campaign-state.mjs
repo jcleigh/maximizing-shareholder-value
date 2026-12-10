@@ -1,4 +1,5 @@
 const storageKey = "apex-fmv-campaign-v1";
+export const saveSlots = [1, 2, 3, 4];
 export const openingRooms = {
   maintenance: { name: "Marlene", department: "Facilities", extension: "214", records: "Renewal worksheet", routine: "vendor renewal routing", advanced: "coverage for the six busiest machines", weekly: 480, savings: { "maintenance-cut": 65, "maintenance-targeted": 150 } },
   inventory: { name: "Ken", department: "Purchasing", extension: "229", records: "Parts approval register", routine: "distributor approval and stock routing", advanced: "matching discontinued models to bin tags", weekly: 460, savings: { "parts-sold": 120, "parts-trimmed": 180 } },
@@ -31,13 +32,17 @@ export function unpackRun(data) {
   return { ...data, flags: new Set(data.flags), discoveries: new Map(data.discoveries) };
 }
 
-function saveKey(playtest, manual) {
-  return storageKey + (playtest ? "-static" : "") + (manual ? "-manual" : "");
+function saveKey(playtest, manual, slot) {
+  const key = storageKey + (playtest ? "-static" : "");
+  if (slot === undefined) return manual ? key + "-manual" : key;
+  if (!saveSlots.includes(slot)) throw new RangeError("Invalid save slot");
+  // Slot 1 retains the key used by the original manual save.
+  return key + (slot === 1 ? "-manual" : "-manual-" + slot);
 }
 
-export function loadSave({ staticMode = false, playtest = staticMode, manual = false } = {}) {
+export function loadSave({ staticMode = false, playtest = staticMode, manual = false, slot } = {}) {
   try {
-    const data = JSON.parse(localStorage.getItem(saveKey(playtest, manual)));
+    const data = JSON.parse(localStorage.getItem(saveKey(playtest, manual, slot)));
     if (Number.isFinite(data?.run?.price) && Array.isArray(data.run.flags) &&
         Array.isArray(data.run.discoveries) && Array.isArray(data.records)) return data;
   } catch {
@@ -46,13 +51,17 @@ export function loadSave({ staticMode = false, playtest = staticMode, manual = f
   return null;
 }
 
-export function writeSave(save, { staticMode = false, playtest = staticMode, manual = false } = {}) {
+export function writeSave(save, { staticMode = false, playtest = staticMode, manual = false, slot } = {}) {
   try {
-    localStorage.setItem(saveKey(playtest, manual), JSON.stringify(save));
+    localStorage.setItem(saveKey(playtest, manual, slot), JSON.stringify(save));
     return true;
   } catch {
     return false;
   }
+}
+
+export function hasManualSaves(playtest) {
+  return saveSlots.some(slot => loadSave({ playtest, slot }));
 }
 
 export function beginInvestigation(records) {
@@ -65,11 +74,13 @@ export function beginInvestigation(records) {
 }
 
 const firstRoster = ["maintenance", "inventory", "dispatch"];
+// Staff enter the pool at a later checkpoint, after the player has moved on.
+const openingRoster = [...firstRoster, "staffing", "checks"];
 const checkpoints = {
   first: firstRoster,
-  second: [...firstRoster, "staffing", "checks", "training"],
-  audit: [...firstRoster, "staffing", "checks", "training", "client"],
-  final: [...firstRoster, "staffing", "checks", "training", "client", "numbers"],
+  second: openingRoster,
+  audit: [...openingRoster, "training"],
+  final: [...openingRoster, "training", "client"],
 };
 
 export function recordDeparture(state, records, checkpoint) {

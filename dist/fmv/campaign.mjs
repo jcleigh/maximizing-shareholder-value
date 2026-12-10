@@ -1,7 +1,7 @@
 import { advance, closeQuarter, createRoom, missingEvidence, modules, money, sign, signedMoney } from "../game.mjs?v=6";
 import { createIdleLoop } from "./idle-loop.mjs";
 import { walkToDoor } from "./entrance-motion.mjs?v=3";
-import { campaignRooms, contacts, recordDeparture, signedCase } from "./campaign-state.mjs?v=3";
+import { campaignRooms, contacts, recordDeparture, signedCase } from "./campaign-state.mjs?v=6";
 import { creditsUpdates, departmentClips, departureEvidence, deskBriefs, hrReplies, images, namesFor, nextAssignment, nextInvestigation, vacantRecords } from "./campaign-content.mjs?v=24";
 import { practiceOrder, shuffleClues } from "./puzzle-clues.mjs";
 
@@ -28,7 +28,7 @@ function button(text, action) {
   return node;
 }
 
-export function createCampaign({ run, records, state, save, staticMode = false, playDialogue, setRoomHint }) {
+export function createCampaign({ run, records, state, save, staticMode = false, playDialogue, showEarningsReport, setRoomHint }) {
   const image = get("campaign-image");
   const idle = get("campaign-idle");
   const idleLoop = createIdleLoop(idle);
@@ -45,6 +45,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   const actions = get("campaign-buttons");
   const practice = practiceOrder(run.puzzleSeed);
   const entranceActions = get("campaign-entrance-actions");
+  const vacantActions = get("campaign-vacant-actions");
   const hotspotLayer = get("campaign-hotspots");
   const disconnectTone = staticMode ? null : new Audio();
   if (disconnectTone) {
@@ -66,6 +67,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   }
 
   function focusRoom() {
+    if (scene.inert) return;
     const target = !credits.hidden ? (credits.querySelector(".credits-home") ?? credits) :
       !entranceActions.hidden ? entranceActions.firstElementChild :
       !terminal.hidden ? terminalHeading : scene.hasAttribute("data-explore") ? scene : panel;
@@ -75,6 +77,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   function closeReader(restoreFocus = true) {
     disconnectTone?.pause();
     reader.hidden = true;
+    vacantActions.hidden = !vacantActions.childElementCount;
     hotspotLayer.inert = false;
     restoreReaderShot?.();
     restoreReaderShot = null;
@@ -91,6 +94,7 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
     body.replaceChildren(...content);
     reader.dataset.kind = kind;
     reader.hidden = false;
+    vacantActions.hidden = true;
     hotspotLayer.inert = true;
     body.scrollTop = 0;
     heading.focus();
@@ -373,26 +377,33 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   function showVacant(departure) {
     const person = contacts[departure.id];
     const initial = state.stage === "first";
-    function updateVacantStatus() {
-      if (initial || !state.marks["read-" + departure.reference]) {
+    const evidence = "read-" + departure.reference;
+    function updateVacantScene() {
+      const hasRead = state.marks[evidence];
+      const next = hasRead ? investigationActions("vacant") : [];
+      vacantActions.replaceChildren(...next.map(([label, action]) => button(label, action)));
+      vacantActions.hidden = !hasRead || !reader.hidden;
+      if (!hasRead) {
         setStatus(person.name + "’s chair is empty. The department copy is still on the desk.");
+      } else if (initial) {
+        setStatus("Take the department copy back to your office.");
       } else {
         setStatus(state.marks["verified-" + state.stage] ? "Both records are ready to compare here." :
           "Take the department copy to HR Records and check the routing book.");
       }
     }
     const read = () => {
-      mark("read-" + departure.reference);
-      showLeadPacket("vacant", person.records, departureEvidence(departure));
-      updateVacantStatus();
+      mark(evidence);
+      papers(person.records, departureEvidence(departure));
+      updateVacantScene();
     };
     showPhoto(images[departure.id] + "-vacant", "Vacant desk in " + person.department);
     const spots = vacantRecords[departure.id];
     hotspots([
       [person.records, read, spots.record],
-      ["Transfer packet", () => showLeadPacket("vacant"), spots.packet],
+      ["Transfer packet", () => papers("Transfer packet", [deskBriefs[state.stage]]), spots.packet],
     ]);
-    updateVacantStatus();
+    updateVacantScene();
   }
 
   function showHR(departure) {
@@ -747,7 +758,8 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
       state.room = null;
       room = null;
       const departure = recordDeparture(state, records, state.stage);
-      transition(departure.id === id ? "vacant" : "investigation");
+      if (departure.id === id) travel("vacant");
+      else transition("investigation");
     }
     const nextLabel = {
       training: "Follow the operator ID",
@@ -755,13 +767,22 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
       numbers: "Prepare for the board vote",
       bell: "Open rollout console",
     }[id];
+    if (id !== "bell") {
+      showEarningsReport({
+        department: campaignRooms[id].department,
+        opening: state.room.openingPrice, closing: report.closing,
+        option: report.option, change: report.change, notices: state.room.notices,
+        nextLabel, onContinue: next,
+      });
+      return;
+    }
     controls([[nextLabel, next]]);
     openReader("Earnings report · " + campaignRooms[id].department, paragraphs([
       "Opening price " + money(state.room.openingPrice) + "  •  Closing price " + money(report.closing),
       ...state.room.notices.map(notice => notice.reason + " (" + signedMoney(notice.change) + " per share). " + notice.text),
       report.option.name + " (" + signedMoney(report.change) + " per share).",
       report.option.result,
-    ]), id === "bell" ? "boardroom" : "terminal", panel);
+    ]), "boardroom", panel);
   }
 
   function vote(ending) {
@@ -1068,10 +1089,14 @@ export function createCampaign({ run, records, state, save, staticMode = false, 
   function render() {
     stopCredits?.();
     stopCredits = null;
+    vacantActions.replaceChildren();
     closeReader(false);
     entranceActions.hidden = true;
     terminal.hidden = true;
     terminalActions.hidden = true;
+    scene.inert = state.screen === "report" && state.stage !== "bell";
+    panel.hidden = scene.inert;
+    if (!scene.inert) get("completion").hidden = true;
     scene.toggleAttribute("data-entrance", state.screen === "entrance");
     scene.toggleAttribute("data-explore", ["desk", "department", "vacant", "hr", "investigation"].includes(state.screen));
     hotspots([]);

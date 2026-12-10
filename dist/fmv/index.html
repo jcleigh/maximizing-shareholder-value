@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Investigate Apex’s departments in a 1997 first-person executive orientation tape.">
   <title>Facilities · Maximizing Shareholder Value</title>
-  <link rel="stylesheet" href="scene.css?v=47">
+  <link rel="stylesheet" href="scene.css?v=48">
   <link rel="stylesheet" href="campaign.css?v=20">
-  <script type="module" src="facilities.mjs?v=128"></script>
+  <link rel="stylesheet" href="save-slots.css">
+  <script type="module" src="facilities.mjs?v=134"></script>
 </head>
 <body>
   <main class="deck">
@@ -27,6 +28,7 @@
               <div class="menu-actions">
                 <button id="save-game" type="button" hidden>Save game</button>
                 <button id="load-game" type="button" disabled hidden>Load game</button>
+                <button id="restart" type="button">Restart Facilities</button>
                 <a href="../">Main menu</a>
                 <button id="fullscreen" type="button" hidden>Full screen</button>
                 <button id="campaign-notes" type="button" data-post-it aria-controls="post-it" aria-expanded="false" hidden>My notes</button>
@@ -272,6 +274,7 @@
             <button id="skip-orientation" type="button" aria-label="Skip orientation">Skip</button>
           </div>
           <div id="campaign-entrance-actions" class="scene-actions entrance-actions" hidden></div>
+          <div id="campaign-vacant-actions" class="scene-actions" hidden></div>
           <div id="campaign-terminal-actions" class="scene-actions" hidden>
             <button id="leave-campaign-terminal" class="scene-back" type="button"><span aria-hidden="true">←</span> Back to office</button>
             <button data-post-it aria-controls="post-it" aria-expanded="false" type="button">My notes</button>
@@ -407,7 +410,6 @@
               </div>
               <div class="controls">
                 <button id="next-department" type="button" hidden>Continue to Purchasing</button>
-                <button id="restart" type="button">Restart Facilities</button>
                 <a href="../">Main menu</a>
               </div>
             </div>

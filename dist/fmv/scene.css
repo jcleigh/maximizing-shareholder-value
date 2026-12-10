@@ -1143,6 +1143,7 @@ summary { color: #d3dfd0; cursor: pointer; }
   z-index: 6;
   inset: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: var(--screen-gutter);
   background: #060c09c7;

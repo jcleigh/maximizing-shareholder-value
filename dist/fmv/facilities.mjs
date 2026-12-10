@@ -1,6 +1,6 @@
 import { advance, createRoom, missingEvidence, modules, money, newRun, readSource, resolveTriage, sign, signedMoney, terminalRequirements, triage } from "../game.mjs?v=6";
 import { assets, callLog } from "./maintenance.mjs?v=3";
-import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=29";
+import { facilities, purchasing, serviceDesk, personnel, operations } from "./departments.mjs?v=30";
 import { inventoryLots, offeredModels } from "./inventory.mjs?v=2";
 import { followupAsked, pauseConversation, playConversation, setConversation } from "./scene.mjs?v=20";
 import { createDispatchDetour } from "./dispatch-outage.mjs?v=29";
@@ -9,10 +9,11 @@ import { createShiftBoard } from "./shift-board.mjs?v=2";
 import { createReleaseChecklist, releaseCartons } from "./release-checklist.mjs?v=2";
 import { reassignTags, reliefSchedule } from "./puzzle-clues.mjs";
 import { createSceneAmbience } from "./scene-ambience.mjs";
-import { createCampaign } from "./campaign.mjs?v=49";
+import { createCampaign } from "./campaign.mjs?v=53";
 import { departmentClips, nextInvestigation } from "./campaign-content.mjs?v=24";
 import { walkToDoor } from "./entrance-motion.mjs?v=3";
-import { beginInvestigation, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "./campaign-state.mjs?v=4";
+import { beginInvestigation, hasManualSaves, loadSave, packRun, recordDeparture, saveSlots, signedCase, unpackRun, writeSave } from "./campaign-state.mjs?v=6";
+import { captureSaveThumbnail, createSaveSlotPicker, slotResumeQuery } from "./save-slot-picker.mjs";
 
 const get = id => document.getElementById(id);
 const route = new URLSearchParams(location.search);
@@ -30,7 +31,9 @@ const campaignTestKey = requestedDepartment === "boardroom-case" ? "boardroom" :
 const campaignTestRoom = Object.keys(departmentClips).find(id => departmentClips[id].key === campaignTestKey);
 const campaignTest = requestedDepartment === "campaign" || hrTest || Boolean(campaignTestRoom);
 const campaignRun = !requestedDepartment && (route.has("orientation") || route.has("resume"));
-const resumed = campaignRun && route.has("resume") ? loadSave({ playtest, manual: route.get("resume") === "manual" }) : null;
+const resume = route.get("resume");
+const resumeSlot = saveSlots.find(slot => String(slot) === resume);
+const resumed = campaignRun && resume !== null ? loadSave({ playtest, manual: resume === "manual", slot: resumeSlot }) : null;
 const firstChapter = Math.max(0, chapters.findIndex(entry => entry.key === (startsInIt ? "service-desk" : requestedDepartment)));
 const run = resumed ? unpackRun(resumed.run) : newRun();
 const vendorSchedule = reassignTags(assets, run.puzzleSeed, "maintenance-assets");
@@ -55,6 +58,7 @@ const orientationCaption = get("orientation-caption");
 const orientationTrack = orientationTape.textTracks[0];
 const followup = get("followup");
 const officeIdle = get("office-idle");
+const recordsImage = get("records-image");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const workspace = get("scene-workspace");
 const playerMenu = get("player-menu");
@@ -236,7 +240,7 @@ function updatePostIt() {
   const host = openPaper ? openPaper.querySelector(".paper-spread") : workspace;
   if (postIt.parentElement !== host) host.append(postIt);
   const supportsNotes = ["records", "terminal", "shift-board", "release-checklist", "it-office", "it-panel", "campaign"].includes(currentView) &&
-    get("campaign-credits").hidden && !get("campaign-view").hasAttribute("data-entrance");
+    get("campaign-credits").hidden && !get("campaign-view").inert && !get("campaign-view").hasAttribute("data-entrance");
   postIt.hidden = !postItOpen || (!openPaper && !supportsNotes);
   for (const button of postItButtons) button.setAttribute("aria-expanded", String(!postIt.hidden));
 }
@@ -506,10 +510,10 @@ function updateDecision() {
   signButton.disabled = !selected || Boolean(optionRestriction(room.file.options[Number(selected.value)]));
 }
 
-function reportEvents() {
+function reportEvents(notices, routing, routeImpact) {
   const report = get("completion-events");
-  const events = room.notices.map(notice => ({ name: notice.reason, change: notice.change, result: notice.text }));
-  if (room.routing) events.push({ name: room.routing.name, change: routingChange, result: room.routing.result });
+  const events = notices.map(notice => ({ name: notice.reason, change: notice.change, result: notice.text }));
+  if (routing) events.push({ name: routing.name, change: routeImpact, result: routing.result });
   report.hidden = !events.length;
   report.replaceChildren();
   for (const event of events) {
@@ -528,32 +532,47 @@ function reportEvents() {
   }
 }
 
+function showEarningsReport({ department, opening, closing, option, change, notices, routing, routeImpact, nextLabel, onContinue }) {
+  setMenuOpen(false);
+  get("completion-department").textContent = department;
+  const next = get("next-department");
+  next.hidden = !nextLabel;
+  next.textContent = nextLabel;
+  next.onclick = onContinue;
+  get("completion-decision").textContent = option.name;
+  get("completion-result").textContent = option.result;
+  get("completion-opening").textContent = money(opening);
+  get("completion-price").textContent = money(closing);
+  reportEvents(notices, routing, routeImpact);
+  const impact = get("completion-impact");
+  impact.textContent = signedMoney(change) + " per share";
+  impact.classList.toggle("loss", change < 0);
+  get("completion").hidden = false;
+  get("report-content").scrollTop = 0;
+  get("completion-heading").focus({ preventScroll: true });
+}
+
 function showCompletion(previousPrice) {
   currentView = "complete";
   dockAmbience.stop();
-  setMenuOpen(false);
   updateCaseStatus();
   updateOfficeIdle();
   updatePostIt();
   get("terminal-view").inert = true;
   get("terminal-actions").hidden = true;
-  get("completion-department").textContent = room.file.department;
-  const next = get("next-department");
   const upcoming = chapters[chapterIndex + 1];
-  next.hidden = !upcoming && !campaignState;
-  next.textContent = upcoming ? "Continue to " + cases.find(file => file.id === upcoming.caseId).department : "Return to your office";
-  get("completion-decision").textContent = room.outcome.name;
-  get("completion-result").textContent = room.outcome.result;
-  get("completion-opening").textContent = money(openingPrice);
-  get("completion-price").textContent = money(run.price);
-  reportEvents();
   decisionChange = run.price - previousPrice;
-  const impact = get("completion-impact");
-  impact.textContent = signedMoney(decisionChange) + " per share";
-  impact.classList.toggle("loss", decisionChange < 0);
-  get("completion").hidden = false;
-  get("report-content").scrollTop = 0;
-  get("completion-heading").focus({ preventScroll: true });
+  showEarningsReport({
+    department: room.file.department, opening: openingPrice, closing: run.price,
+    option: room.outcome, change: decisionChange, notices: room.notices, routing: room.routing, routeImpact: routingChange,
+    nextLabel: upcoming ? "Continue to " + cases.find(file => file.id === upcoming.caseId).department :
+      campaignState ? "Return to your office" : "",
+    onContinue() {
+      if (!room.outcome) return;
+      if (upcoming) startChapter(chapterIndex + 1);
+      else if (campaignState) launchCampaign();
+    },
+  });
   saveCheckpoint();
 }
 
@@ -613,8 +632,8 @@ function setChapterPresentation(department, alreadyAsked) {
   }
   get("office-image").src = media.office;
   get("office-image").alt = media.officeAlt;
-  get("records-image").src = media.records;
-  get("records-image").alt = media.recordsAlt;
+  recordsImage.src = media.records;
+  recordsImage.alt = media.recordsAlt;
   setConversation(staticMode ? {
     ...conversation, idle: undefined, introductionMedia: undefined, replyMedia: undefined,
   } : conversation, { alreadyAsked });
@@ -705,7 +724,8 @@ function restoreChapterView(progress) {
   }
 }
 
-function saveCheckpoint({ manual = false } = {}) {
+function saveCheckpoint({ slot } = {}) {
+  const manual = slot !== undefined;
   if (!campaignRun || (!autosaveReady && !manual)) return;
   const lateCampaign = inCampaign();
   const chapterProgress = lateCampaign ? null : {
@@ -723,19 +743,27 @@ function saveCheckpoint({ manual = false } = {}) {
     chapterProgress,
     notes: postItText.value,
   };
-  const written = writeSave(snapshot, { playtest, manual });
+  if (manual) {
+    const view = visibleView();
+    const location = view === "orientation" ? "New employee orientation" :
+      view.startsWith("it-") ? "IT" : get("department-name").textContent;
+    const roomImage = get(lateCampaign ? "campaign-image" : view.startsWith("it-") ? "it-office-image" : "office-image");
+    snapshot.slotDetails = {
+      location, savedAt: new Date().toISOString(), staticMode,
+      thumbnail: captureSaveThumbnail(workspace.querySelector(".tape-picture"), location, roomImage),
+    };
+  }
+  const written = writeSave(snapshot, { playtest, slot });
   if (manual) {
     if (written) {
-      loadGame.disabled = false;
-      loadGame.hidden = false;
-      setMenuOpen(false);
-      menuToggle.focus({ preventScroll: true });
+      refreshLoadGame();
+      showSaveNotice("Saved to slot " + slot);
     }
-    showSaveNotice(written ? "Game saved" : "Could not save game", !written);
   } else {
     if (!written && !autosaveFailed) showSaveNotice("Autosave unavailable", true);
     autosaveFailed = !written;
   }
+  return written;
 }
 
 function showSaveNotice(message, error) {
@@ -750,7 +778,7 @@ function launchCampaign() {
   showView("campaign", "campaign-panel");
   const start = createCampaign({
     run, records: campaignRecords, state: campaignState, save: saveCheckpoint, staticMode,
-    playDialogue: playCampaignDialogue,
+    playDialogue: playCampaignDialogue, showEarningsReport,
     setRoomHint(text) {
       caseStatus.textContent = text;
       caseStatus.hidden = !text || text === get("assignment").textContent;
@@ -885,11 +913,28 @@ playerMenu.addEventListener("keydown", event => {
 });
 fullscreenButton.hidden = !document.fullscreenEnabled;
 const playtestQuery = playtest ? "&playtest=1" : "";
+const slotPicker = createSaveSlotPicker();
+function refreshLoadGame() {
+  loadGame.disabled = !hasManualSaves(playtest);
+  loadGame.hidden = !campaignRun && loadGame.disabled;
+}
 saveGame.hidden = !campaignRun;
-loadGame.disabled = !loadSave({ playtest, manual: true });
-loadGame.hidden = !campaignRun && loadGame.disabled;
-saveGame.addEventListener("click", () => saveCheckpoint({ manual: true }));
-loadGame.addEventListener("click", () => { location.search = "resume=manual" + playtestQuery; });
+refreshLoadGame();
+window.addEventListener("storage", refreshLoadGame);
+saveGame.addEventListener("click", () => {
+  setMenuOpen(false);
+  slotPicker.open({ mode: "save", playtest, returnFocus: menuToggle, onSelect: slot => saveCheckpoint({ slot }) });
+});
+loadGame.addEventListener("click", () => {
+  setMenuOpen(false);
+  slotPicker.open({
+    mode: "load", playtest, returnFocus: menuToggle,
+    onSelect(slot, save) {
+      if (!save) return false;
+      location.search = slotResumeQuery(slot, playtest, save);
+    },
+  });
+});
 fullscreenButton.addEventListener("click", async () => {
   fullscreenStatus.hidden = true;
   menuToggle.focus({ preventScroll: true });
@@ -906,6 +951,12 @@ document.addEventListener("fullscreenchange", () => {
 });
 officeIdle.addEventListener("playing", () => officeIdle.classList.add("is-playing"));
 officeIdle.addEventListener("error", () => officeIdle.classList.remove("is-playing"));
+recordsImage.addEventListener("error", () => {
+  const image = new URL(recordsImage.src);
+  if (image.searchParams.has("retry")) return;
+  image.searchParams.set("retry", "1");
+  recordsImage.src = image.href;
+});
 reducedMotion.addEventListener("change", updateOfficeIdle);
 get("enter").addEventListener("click", () => {
   get("enter").disabled = true;
@@ -1045,11 +1096,6 @@ decisionForm.addEventListener("submit", event => {
     if (chapter === operations) campaignState = beginInvestigation(campaignRecords);
   }
   showCompletion(previousPrice);
-});
-get("next-department").addEventListener("click", () => {
-  if (!room.outcome) return;
-  if (chapterIndex < chapters.length - 1) startChapter(chapterIndex + 1);
-  else if (campaignState) launchCampaign();
 });
 get("restart").addEventListener("click", () => {
   if (campaignRun) location.search = "orientation=1" + playtestQuery + (staticMode ? "&presentation=static" : "");

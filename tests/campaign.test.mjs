@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { advance, createRoom, newRun, readSource, resolveTriage, sign } from "../dist/game.mjs";
-import { beginInvestigation, contacts, loadSave, packRun, recordDeparture, signedCase, unpackRun, writeSave } from "../dist/fmv/campaign-state.mjs";
+import { beginInvestigation, contacts, hasManualSaves, loadSave, packRun, recordDeparture, saveSlots, signedCase, unpackRun, writeSave } from "../dist/fmv/campaign-state.mjs";
 import { creditsUpdates } from "../dist/fmv/campaign-content.mjs";
 import { assets, callLog, matchesCoverage } from "../dist/fmv/maintenance.mjs";
 import { inventoryLots, matchesSaleLots, offeredModels } from "../dist/fmv/inventory.mjs";
@@ -57,6 +57,21 @@ test("later checkpoints leave recorded departures stable across saves and lead o
   assert.equal(new Set(resumed.departures.map(item => item.id)).size, 3);
 });
 
+test("staff from the current assignment enter the layoff pool at a later checkpoint", () => {
+  const { records } = openingRun([2, 2, 2, 2, 2]);
+  const state = beginInvestigation(records);
+  const training = { id: "training", flag: "training-cut", advanced: true };
+  const client = { id: "client", flag: "renewal-announced", advanced: true };
+  const finance = { id: "numbers", flag: "numbers-both", advanced: true };
+
+  records.push(training);
+  assert.notEqual(recordDeparture(state, records, "second").id, training.id);
+  records.push(client);
+  assert.equal(recordDeparture(state, records, "audit").id, training.id);
+  records.push(finance);
+  assert.equal(recordDeparture(state, records, "final").id, client.id);
+});
+
 test("save serialization preserves financial and case state without creating a room", () => {
   const { run } = openingRun([0, 0, 0, 0, 0]);
   run.discoveries.set("staffing", ["payroll"]);
@@ -110,12 +125,19 @@ test("saves from before clue shuffling keep their original puzzle answers", () =
   ]);
 });
 
-test("manual saves and autosaves stay separate for campaign and playtest", t => {
+test("four manual slots and autosaves stay separate, with legacy saves in slot 1", t => {
   const storage = new Map();
+  let storageFull = false;
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+    value: {
+      getItem: key => storage.get(key) ?? null,
+      setItem(key, value) {
+        if (storageFull) throw new Error("Storage full");
+        storage.set(key, value);
+      },
+    },
   });
   t.after(() => {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
@@ -124,6 +146,7 @@ test("manual saves and autosaves stay separate for campaign and playtest", t => 
   const { run, records } = openingRun([0, 0, 0, 0, 0]);
   const snapshot = { run: packRun(run), records };
   assert.equal(loadSave(), null);
+  assert.equal(hasManualSaves(false), false);
   assert.equal(writeSave({ ...snapshot, notes: "campaign auto" }), true);
   assert.equal(writeSave({ ...snapshot, notes: "campaign manual" }, { manual: true }), true);
   assert.equal(writeSave({ ...snapshot, notes: "legacy playtest" }, { staticMode: true }), true);
@@ -132,6 +155,26 @@ test("manual saves and autosaves stay separate for campaign and playtest", t => 
   assert.equal(loadSave({ manual: true }).notes, "campaign manual");
   assert.equal(loadSave({ playtest: true }).notes, "legacy playtest");
   assert.equal(loadSave({ playtest: true, manual: true }).notes, "playtest manual");
+  assert.equal(loadSave({ slot: 1 }).notes, "campaign manual");
+  assert.equal(loadSave({ playtest: true, slot: 1 }).notes, "playtest manual");
+  const slotDetails = {
+    savedAt: "2026-12-09T15:00:00.000Z", thumbnail: "data:image/jpeg;base64,AA==", location: "Facilities", staticMode: true,
+  };
+  for (const slot of saveSlots.slice(1)) {
+    assert.equal(writeSave({ ...snapshot, notes: "campaign " + slot, slotDetails }, { slot }), true);
+    assert.equal(loadSave({ playtest: true, slot }), null);
+  }
+  for (const slot of saveSlots.slice(1)) {
+    assert.equal(loadSave({ slot }).notes, "campaign " + slot);
+    assert.deepEqual(loadSave({ slot }).slotDetails, slotDetails);
+  }
+  assert.equal(hasManualSaves(false), true);
+  assert.equal(loadSave().notes, "campaign auto");
+  assert.equal(writeSave(snapshot, { slot: 5 }), false);
+  assert.equal(loadSave({ slot: 5 }), null);
+  storageFull = true;
+  assert.equal(writeSave(snapshot, { slot: 2 }), false);
+  assert.equal(loadSave({ slot: 2 }).notes, "campaign 2");
 });
 
 test("credits reflect the actual first departure and the rollout choice", () => {

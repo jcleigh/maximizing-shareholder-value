@@ -110,7 +110,7 @@ export const serviceDesk = {
     office: "media/service-desk-office.jpg",
     officeAlt: "Sandra reads a dispatch slip at her desk, beside a multiline telephone and a CRT terminal.",
     idle: "media/service-desk-idle.mp4?v=2",
-    records: "media/service-desk-records.jpg",
+    records: "media/service-desk-records.jpg?v=2",
     recordsAlt: "A client service agreement and a contractor fax sit beside a yellow notepad.",
   },
   notesPrompt: "Branch, deadline, vendor coverage…",

@@ -12,7 +12,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Open [the local game](http://127.0.0.1:8000/) and choose **Start orientation** to play. Select **π** in the lower-right corner to reveal **Room testing**. **Start full playtest** runs the same campaign in a separate save slot. Both play existing footage and use stills and written dialogue for unfinished scenes. Room shortcuts follow the campaign order, with IT after Service Desk and HR Records after Training. Later shortcuts use sample decisions through the preceding rooms. **Boardroom** starts before its puzzle, **Boardroom finale** starts at the reveal, and **Credits** opens the final card.
 
-Use **Continue campaign** from the main menu to resume the autosave, or open the in-game menu and choose **Save game** to keep a separate snapshot. **Load game** in the game menu and **Load saved game** on the main menu restore that snapshot. Saves stay in the current browser on this site's address. They preserve clues, notes, verified puzzles, decisions, and story progress. Playback starts from the scene rather than the saved video timestamp. Room shortcuts leave both the campaign and playtest saves alone.
+Use **Continue campaign** from the main menu to resume the autosave. **Save game** in the game menu offers four manual slots, each with a scene thumbnail and the local save date and time. Overwriting an occupied slot requires confirmation. **Load game** in the game menu and **Load saved game** on the main menu open the slot picker. An earlier manual save appears in Slot 1.
+
+Saves live in the current browser on this site’s address and preserve clues, notes, verified puzzles, decisions, and story progress. Playback starts from the scene rather than the saved video timestamp. Campaign and playtest saves stay separate, and room shortcuts leave them alone.
 
 New runs can vary the Facilities tags, Purchasing bins, IT ports, Personnel schedule, Operations shipment labels, and Training order. Read the records for the current run. Saving and loading preserves the clue assignments.
 

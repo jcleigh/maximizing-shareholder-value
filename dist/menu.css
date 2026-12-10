@@ -119,12 +119,12 @@ a { color: inherit; text-underline-offset: 0.18em; }
   padding: 0;
   border: 0;
   background: transparent;
-  color: #a4baa9;
+  color: transparent;
   cursor: pointer;
   font: 1.45rem / 1 system-ui, sans-serif;
 }
 
-.room-toggle:is(:hover, [aria-expanded="true"]) { color: var(--phosphor); }
+.room-toggle:is(:hover, :focus-visible) { color: var(--phosphor); }
 
 .room-links {
   position: absolute;
