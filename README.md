@@ -1,6 +1,6 @@
 # Maximizing Shareholder Value
 
-A first-person FMV adventure disguised as a 1997 executive orientation tape. Talk to staff, compare the paperwork, and sign decisions that move Apex’s share price. The opening tour ends in Operations. Afterward, the player’s office opens a campaign that continues through Training, HR Records, Account Services, Finance, and the Boardroom.
+A first-person FMV adventure disguised as a 1997 executive orientation tape. You’re Apex Business Systems’ newest executive. Talk to staff, compare the paperwork, and sign decisions that move the company’s share price. When a colleague’s extension goes dead, follow the paper trail through Apex’s offices.
 
 ## Play locally
 
@@ -10,35 +10,15 @@ Run this from the repository root with Python 3.
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local game](http://127.0.0.1:8000/) and choose **Start orientation** to play. Select **π** in the lower-right corner to reveal **Room testing**. **Start full playtest** runs the same campaign in a separate save slot. Both play existing footage and use stills and written dialogue for unfinished scenes. Room shortcuts follow the campaign order, with IT after Service Desk and HR Records after Training. Later shortcuts use sample decisions through the preceding rooms. **Boardroom** starts before its puzzle, **Boardroom finale** starts at the reveal, and **Credits** opens the final card.
+Open the game and choose **Start orientation**. [Play locally](http://127.0.0.1:8000/)
 
-Use **Continue campaign** from the main menu to resume the autosave. **Save game** in the game menu offers four manual slots, each with a scene thumbnail and the local save date and time. Overwriting an occupied slot requires confirmation. **Load game** in the game menu and **Load saved game** on the main menu open the slot picker. An earlier manual save appears in Slot 1.
+### Controls and saves
 
-Saves live in the current browser on this site’s address and preserve clues, notes, verified puzzles, decisions, and story progress. Playback starts from the scene rather than the saved video timestamp. Campaign and playtest saves stay separate, and room shortcuts leave them alone.
+- Hover over a person or object, or tab to it, to reveal what you can interact with. Use **My notes** to track clues across rooms. The earnings report shows the share price after each decision.
+- Use **CC** during a video to toggle captions for the entire game. The game keeps your preference across rooms and visits.
+- **Continue campaign** resumes your autosave. **Save game** offers four manual slots with thumbnails and timestamps. **Load game** in the game menu and **Load saved game** on the main menu open the same slots. Confirm before overwriting a slot. A manual save from an earlier build appears in Slot 1.
 
-New runs can vary the Facilities tags, Purchasing bins, IT ports, Personnel schedule, Operations shipment labels, and Training order. Read the records for the current run. Saving and loading preserves the clue assignments.
-
-Click people and objects in each office to talk, inspect records, or open the decision terminal. Use **My notes** to keep track of clues while you work.
-
-## Legacy RPG rules
-
-These rules describe the original RPG engine. The public main menu opens the FMV campaign.
-
-Each run draws new conditions for bids, staffing, and the market. Talk to staff and read at least one file in each department to unlock approval. Some options require a specific file. The ticker shows the immediate impact on the fictional **ASE (American Stock Exchange)**. Forecasts show costs that may come back later, including costs from overlapping cuts.
-
-You can dismiss an employee on the spot by filing a classification and written reason. Payroll savings hit the ticker immediately. Vacancy costs and any lawsuit reserve appear later. There are also optional office interactions, which the earnings report records under **Other business**.
-
-The earnings clock runs in the boardroom, including while you read. File your statement and go to the bell to close early. If the clock expires before you file, Investor Relations releases the standard statement.
-
-## Legacy RPG soundtrack
-
-Place the browser-ready music files in `dist/audio/` and list their exact filenames in `dist/audio/tracks.js`, in module order. For example:
-
-```js
-window.APEX_TRACKS = ["orientation.mp3", "workforce.mp3", "boardroom.mp3"];
-```
-
-The legacy player cycles through the list by module. A one-track list uses that track for all three modules. Tracks start after the player chooses **Play training tape** and loop during the module. Music and sound effects have separate volume controls. With an empty track list, the game still plays sound effects.
+Saves belong to the current browser and site address. They preserve progress, decisions, notes, and clue assignments. Videos restart from the beginning of the saved scene. Several puzzles vary between new campaigns, so use the records from your current run.
 
 ## Development
 
@@ -51,7 +31,9 @@ Run the tests with Node.js using its built-in test runner. There are no packages
 node --test
 ```
 
-Use a browser to verify playback and progression. For a quick pass with written dialogue, open [the still-and-text playtest](http://127.0.0.1:8000/fmv/?orientation=1&presentation=static). For the FMV pass, start with **Start full playtest** and use room shortcuts to check specific scenes. Check both desktop and narrow layouts.
+Reveal **π** by hovering over the lower-right corner of the main-menu image or by tabbing to it. It opens **Room testing**, with shortcuts and a full playtest. The full playtest uses the same FMV and keeps its autosave and manual slots separate from the main campaign. Shortcuts leave both playthroughs alone.
+
+Check playback and progression in both desktop and narrow layouts. The still-and-text route is available for quick gameplay checks. [Start the still-and-text playtest](http://127.0.0.1:8000/fmv/?orientation=1&presentation=static)
 
 1. Open and close **Room testing** with **π**. The main title and controls stay in place.
 2. Read a room’s records, try an incorrect answer, and solve the puzzle. Save and load to check that the clue assignments and notes still match.
@@ -77,7 +59,7 @@ Use a browser to verify playback and progression. For a quick pass with written 
 2. **Wire a playable pass before producing video.** Use Purchasing as the room configuration example in [`dist/fmv/departments.mjs`](dist/fmv/departments.mjs). Set the room media, document IDs, terminal labels, conversation, and hints. Use the shared office and records views and the conversation player’s written fallback. For a selection puzzle like Facilities or Purchasing, reuse `picker` and match `selectiveFlag` to the gated decision. Follow the existing `<document-id>-dialog` structure in [`dist/fmv/index.html`](dist/fmv/index.html) so each record opens separately and supports My notes. Set hotspot coordinates in [`dist/fmv/scene.css`](dist/fmv/scene.css).
 3. **Connect the normal route and testing shortcut.** Give the chapter a URL `key` and the matching game `caseId`, then add it to the ordered FMV chapters in [`dist/fmv/facilities.mjs`](dist/fmv/facilities.mjs). Add a temporary link under **Room testing** in [`dist/index.html`](dist/index.html). Keep the shortcut out of orientation dialogue and transcripts.
 4. **Test the room in the full playtest.** Run `node --test`, then test from the shortcut and by advancing from the previous earnings report. Verify the available footage or written dialogue, notes, a wrong answer and retry, the signed decision, and the handoff. Check full screen and a narrow viewport. For a detour like basement IT, verify that loading and returning preserve the original room’s notes, evidence, and pending choice.
-5. **Finish the media in the later pass.** Add the entrance MP4 and its poster, office idle, dialogue MP4s, matching posters and VTT files, and a footage-based conversation idle under [`dist/fmv/media/`](dist/fmv/media/). Use a shared filename stem for each dialogue MP4, JPG, and VTT. Check the 4:3 crop, captions, reduced motion, and automatic return. If the room needs ambience, loop clean room tone and stop it during voiced footage and when the player leaves.
+5. **Finish the media in the later pass.** Add the entrance still, office idle, dialogue MP4s, matching posters and VTT files, and a footage-based conversation idle under [`dist/fmv/media/`](dist/fmv/media/). Campaign entrances use the walk effect on a still. Give an entrance video a poster when using one. Use a shared filename stem for each dialogue MP4, JPG, and VTT. Check the 4:3 crop, captions, reduced motion, and automatic return. If the room needs ambience, loop clean room tone and stop it during voiced footage and when the player leaves.
 
 #### Crossing into the next module
 
@@ -85,18 +67,20 @@ The FMV sequence maps chapter IDs to the engine’s ordered cases. Service Desk 
 
 #### Campaign and return visits
 
-The opening tour hands its signed decisions and financial run to [the campaign player](dist/fmv/campaign.mjs). The [campaign state](dist/fmv/campaign-state.mjs) selects and records departures at story checkpoints. A return visit reads the recorded transfer. Only opening a new assignment creates an engine room and posts its arrival costs.
+The opening tour hands its signed decisions and financial run to the campaign player. Story checkpoints select and record departures from prior assignments. A return visit uses the saved transfer and keeps the evidence on the desk. After the player reads and closes that evidence, the next actions appear along the bottom. Only opening a new assignment creates an engine room and posts its arrival costs. [Campaign player](dist/fmv/campaign.mjs) · [Campaign state](dist/fmv/campaign-state.mjs)
 
-Training, Account Services, Finance, and the Boardroom have filmed conversations and written dialogue. The Boardroom finale plays June’s clips at their story cues, then shows the next action at the bottom. Both endings have a “Where are they now?” sequence. Timed first-time playtests are still needed to measure the two-hour target.
+## Deploy
 
-## Distribute
-
-In **Settings → Pages**, select **GitHub Actions** as the publishing source. The [Pages workflow](.github/workflows/pages.yml) publishes `dist/` on pushes to `main`. Merge the release branch into `main` to publish that version of the game.
+In **Settings → Pages**, select **GitHub Actions** as the publishing source. The workflow publishes `dist/` on pushes to `main`. You can also run it manually from **Actions**. [Pages workflow](.github/workflows/pages.yml)
 
 Upload the **contents** of `dist/` to a static HTTPS host, keeping the folder structure intact. The game can live at the root or under a subdirectory. The host needs to serve `.mjs` files with a JavaScript MIME type.
 
-Before sharing the URL, play through the hosted FMV build and check the conversation audio, captions, and handoffs between departments.
+Before sharing the URL, check the hosted build in a fresh browser profile. Verify orientation audio, captions, autosave and manual load, the Service Desk detour through IT, and both endings.
+
+## Credits
+
+Created by Jordan Cleigh with OpenAI Codex and Google Flow.
 
 ## License
 
-© 2026 Jordan Cleigh. All rights reserved. See the [game license](LICENSE). The bundled [VT323 font license](dist/fmv/fonts/VT323-OFL.txt) applies to the font.
+© 2026 Jordan Cleigh. All rights reserved. The bundled VT323 font is available under the SIL Open Font License 1.1. [Game license](LICENSE) · [VT323 license](dist/fmv/fonts/VT323-OFL.txt)
